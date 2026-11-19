@@ -93,7 +93,7 @@
                 ['label' => 'Dashboard Toko', 'href' => route('seller.dasbor'), 'route' => 'seller.dasbor', 'icon' => 'M3 10.5 12 3l9 7.5M5 9v11h14V9M9 20v-6h6v6'],
                 ['label' => 'Ternak Hidup', 'href' => route('seller.ternak.index'), 'icon' => 'M4 7h16M4 12h16M4 17h16M7 4v16'],
                 ['label' => 'Hasil Ternak', 'href' => route('seller.hasil-ternak.index'), 'route' => 'seller.hasil-ternak.*', 'icon' => 'M12 3v18M5 8c0 3 3 4 7 4s7-1 7-4M5 16c0-3 3-4 7-4s7 1 7 4'],
-                ['label' => 'Pesanan Masuk', 'href' => '#', 'icon' => 'M4 5h16v14H4zM8 9h8M8 13h5'],
+                ['label' => 'Pesanan Masuk', 'href' => route('seller.pesanan.index'), 'route' => 'seller.pesanan.*', 'icon' => 'M4 5h16v14H4zM8 9h8M8 13h5'],
                 ['label' => 'Pesanan', 'href' => '#', 'icon' => 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5'],
             ],
         ],
@@ -101,14 +101,14 @@
             'title' => 'KINERJA',
             'items' => [
                 ['label' => 'Performa Toko', 'href' => '#', 'icon' => 'M4 19V5M4 19h17M8 15l4-4 3 2 5-6'],
-                ['label' => 'Penilaian Toko', 'href' => '#', 'icon' => 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z'],
+                ['label' => 'Penilaian Toko', 'href' => route('seller.penilaian.index'), 'route' => 'seller.penilaian.*', 'icon' => 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z'],
                 ['label' => 'Feedback', 'href' => '#', 'icon' => 'M4 5h16v12H9l-5 4zM8 9h8M8 13h5'],
             ],
         ],
         [
             'title' => 'KEUANGAN',
             'items' => [
-                ['label' => 'Penghasilan Saya', 'href' => '#', 'icon' => 'M12 2v20M17 6.5c0-1.7-2.2-3-5-3S7 4.8 7 6.5 9.2 9 12 9s5 1.3 5 3-2.2 3-5 3-5 1.3-5 3 2.2 3 5 3 5-1.3 5-3'],
+                ['label' => 'Penghasilan Saya', 'href' => route('seller.penghasilan.index'), 'route' => 'seller.penghasilan.*', 'icon' => 'M12 2v20M17 6.5c0-1.7-2.2-3-5-3S7 4.8 7 6.5 9.2 9 12 9s5 1.3 5 3-2.2 3-5 3-5 1.3-5 3 2.2 3 5 3 5-1.3 5-3'],
                 ['label' => 'Saldo Penjual', 'href' => '#', 'icon' => 'M3 7h18v13H3zM3 7l2-4h14l2 4M16 13h5'],
                 ['label' => 'Laporan Keuangan', 'href' => '#', 'icon' => 'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5'],
             ],

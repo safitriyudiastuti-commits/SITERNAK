@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Order extends Model
 {
@@ -13,6 +14,7 @@ class Order extends Model
         'buyer_id',
         'store_id',
         'livestock_id',
+        'livestock_product_id',
         'nama_item',
         'tipe_item',
         'jumlah',
@@ -20,6 +22,7 @@ class Order extends Model
         'harga_satuan',
         'total_harga',
         'metode_bayar',
+        'status_bayar',
         'status',
         'nama_penerima',
         'no_hp_penerima',
@@ -51,6 +54,16 @@ class Order extends Model
     public function livestock(): BelongsTo
     {
         return $this->belongsTo(Livestock::class);
+    }
+
+    public function livestockProduct(): BelongsTo
+    {
+        return $this->belongsTo(LivestockProduct::class);
+    }
+
+    public function review(): HasOne
+    {
+        return $this->hasOne(Review::class);
     }
 
     public function statusHistories(): HasMany
