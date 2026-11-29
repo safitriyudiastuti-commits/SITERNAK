@@ -7,7 +7,9 @@
     $ke = fn (string $nama, array $param = []) => Route::has($nama) ? route($nama, $param) : '#';
     $rp = fn ($n) => 'Rp ' . number_format((float) $n, 0, ',', '.');
     $angka = fn ($n) => number_format((float) $n, fmod((float) $n, 1) == 0 ? 0 : 2, ',', '.');
-    $individual = $r->tipe === 'individual';
+    $tunggal = $baris->count() === 1;
+    $satu = $baris->first();
+    $dariKeranjang = ! empty($keranjangIds);
     $metode = old('metode_bayar', $codBisa ? 'cod' : 'qris');
 
     $label = 'mb-1.5 block text-[0.78125rem] font-semibold leading-4 text-[#1C2118]';
@@ -21,9 +23,13 @@
 <nav class="flex items-center text-[0.78125rem] leading-[1.125rem] text-[#6B7265]">
     <a href="{{ $ke('buyer.beranda') }}" class="hover:underline">Beranda</a>
     <x-ikon nama="chevronr" class="mx-2 h-3 w-3 text-[#9AA093]" sw="2.2" />
-    <a href="{{ $ke('buyer.katalog.index') }}" class="hover:underline">Katalog Ternak</a>
-    <x-ikon nama="chevronr" class="mx-2 h-3 w-3 text-[#9AA093]" sw="2.2" />
-    <a href="{{ $ke('buyer.katalog.show', [$r->tipe, $r->id]) }}" class="hover:underline">{{ \Illuminate\Support\Str::words($r->nama, 3, '') }}</a>
+    @if ($dariKeranjang)
+        <a href="{{ $ke('buyer.keranjang.index') }}" class="hover:underline">Keranjang Saya</a>
+    @else
+        <a href="{{ $ke('buyer.katalog.index') }}" class="hover:underline">Katalog Ternak</a>
+        <x-ikon nama="chevronr" class="mx-2 h-3 w-3 text-[#9AA093]" sw="2.2" />
+        <a href="{{ $ke('buyer.katalog.show', [$satu->r->tipe, $satu->r->id]) }}" class="hover:underline">{{ \Illuminate\Support\Str::words($satu->r->nama, 3, '') }}</a>
+    @endif
     <x-ikon nama="chevronr" class="mx-2 h-3 w-3 text-[#9AA093]" sw="2.2" />
     <span class="font-semibold text-[#1C2118]">Pemesanan</span>
 </nav>
@@ -39,44 +45,70 @@
 @endif
 
 <form id="form-pesan" method="POST" action="{{ route('buyer.pemesanan.store') }}"
-      data-harga="{{ $r->harga }}" data-stok="{{ $r->stok }}" data-satuan="{{ $r->satuan }}"
-      data-kota-penjual="{{ $r->kota }}" class="mt-6 grid grid-cols-[46.5rem_minmax(0,1fr)] items-start gap-8">
+      data-mode="{{ $bisaUbahJumlah ? 'ubah' : 'tetap' }}"
+      @if ($bisaUbahJumlah) data-harga="{{ $satu->r->harga }}" data-stok="{{ $satu->r->stok }}" data-satuan="{{ $satu->r->satuan }}" @endif
+      data-kota-penjual="{{ $toko->kota }}" class="mt-6 grid grid-cols-[46.5rem_minmax(0,1fr)] items-start gap-8">
     @csrf
-    <input type="hidden" name="tipe" value="{{ $r->tipe }}">
-    <input type="hidden" name="item" value="{{ $r->id }}">
-    <input type="hidden" name="jumlah" value="{{ old('jumlah', $jumlah) }}">
+
+    @if ($tunggal)
+        <input type="hidden" name="tipe" value="{{ $satu->r->tipe }}">
+        <input type="hidden" name="item" value="{{ $satu->r->id }}">
+        <input type="hidden" name="jumlah" value="{{ old('jumlah', $satu->jumlah) }}">
+    @else
+        @foreach ($baris as $b)
+            <input type="hidden" name="barang[]" value="{{ $b->r->tipe }}:{{ $b->r->id }}:{{ $b->jumlah }}">
+        @endforeach
+    @endif
+    @foreach ($keranjangIds as $kid)
+        <input type="hidden" name="keranjang[]" value="{{ (int) $kid }}">
+    @endforeach
 
     {{-- ================= Kolom kiri ================= --}}
     <div class="space-y-5">
 
-        {{-- Ringkasan pesanan --}}
-        <section class="h-44 rounded-[0.875rem] border border-[#E4E4DC] bg-white p-5">
+        {{-- Ringkasan pesanan: satu toko, satu atau beberapa barang --}}
+        <section class="rounded-[0.875rem] border border-[#E4E4DC] bg-white p-5">
             <h2 class="text-[0.9375rem] font-bold leading-[1.125rem] text-[#1C2118]">Ringkasan pesanan</h2>
-            <div class="mt-[0.7rem] flex">
-                <x-ilustrasi :r="$r" class="h-24 w-24 shrink-0 rounded-xl" ikon="h-10 w-10" :sw="1.3" />
+            <p class="mt-1 text-[0.78125rem] leading-[1.125rem] text-[#6B7265]">{{ $toko->penjual }} · {{ $toko->kota }}, {{ $toko->provinsi }}</p>
 
-                <div class="ml-5 min-w-0 flex-1 pt-1">
-                    <p class="truncate text-[0.90625rem] font-bold leading-5 text-[#1C2118]">{{ $r->nama }}</p>
-                    <p class="mt-1 text-[0.78125rem] leading-[1.125rem] text-[#6B7265]">{{ $r->penjual }} · {{ $r->kota }}, {{ $r->provinsi }}</p>
-                    <p class="mt-[0.47rem] text-sm font-bold leading-5 text-[#2E5B2A]">{{ $rp($r->harga) }} / {{ $r->satuan }}</p>
-                    <p class="mt-0.5 text-[0.71875rem] leading-4 text-[#6B7265]">{{ $individual ? 'Ternak individual, 1 ekor' : 'Stok tersedia ' . $angka($r->stok) . ' ' . $r->satuan }}</p>
-                </div>
+            <div class="mt-3 divide-y divide-[#EDEDE6]">
+                @foreach ($baris as $b)
+                    @php $individual = $b->r->tipe === 'individual'; @endphp
+                    <div class="flex items-center gap-4 py-3">
+                        <x-ilustrasi :r="$b->r" class="h-20 w-20 shrink-0 rounded-xl" ikon="h-9 w-9" :sw="1.3" />
 
-                @unless ($individual)
-                    <div class="flex w-[8.125rem] shrink-0 flex-col items-center pt-1.5">
-                        <span class="text-[0.71875rem] font-medium leading-4 text-[#6B7265]">Jumlah ({{ $r->satuan }})</span>
-                        <div class="mt-1.5 flex h-10 w-full items-center justify-between rounded-[0.625rem] border border-[#E4E4DC] bg-white px-2.5">
-                            <button type="button" data-ubah-jumlah="-1" class="text-[#4B5245] disabled:opacity-40" aria-label="Kurangi">
-                                <x-ikon nama="minus" class="h-4 w-4" sw="2.4" />
-                            </button>
-                            <span id="tampil-jumlah" class="text-[0.9375rem] font-bold text-[#1C2118]">{{ $angka(old('jumlah', $jumlah)) }}</span>
-                            <button type="button" data-ubah-jumlah="1" class="text-[#2E5B2A] disabled:opacity-40" aria-label="Tambah">
-                                <x-ikon nama="plus" class="h-4 w-4" sw="2.4" />
-                            </button>
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate text-[0.90625rem] font-bold leading-5 text-[#1C2118]">{{ $b->r->nama }}</p>
+                            <p class="mt-1 text-sm font-bold leading-5 text-[#2E5B2A]">{{ $rp($b->r->harga) }} / {{ $b->r->satuan }}</p>
+                            <p class="mt-0.5 text-[0.71875rem] leading-4 text-[#6B7265]">{{ $individual ? 'Ternak individual, 1 ekor' : 'Stok tersedia ' . $angka($b->r->stok) . ' ' . $b->r->satuan }}</p>
                         </div>
+
+                        @if ($bisaUbahJumlah)
+                            <div class="flex w-[8.125rem] shrink-0 flex-col items-center">
+                                <span class="text-[0.71875rem] font-medium leading-4 text-[#6B7265]">Jumlah ({{ $b->r->satuan }})</span>
+                                <div class="mt-1.5 flex h-10 w-full items-center justify-between rounded-[0.625rem] border border-[#E4E4DC] bg-white px-2.5">
+                                    <button type="button" data-ubah-jumlah="-1" class="text-[#4B5245] disabled:opacity-40" aria-label="Kurangi">
+                                        <x-ikon nama="minus" class="h-4 w-4" sw="2.4" />
+                                    </button>
+                                    <span id="tampil-jumlah" class="text-[0.9375rem] font-bold text-[#1C2118]">{{ $angka(old('jumlah', $b->jumlah)) }}</span>
+                                    <button type="button" data-ubah-jumlah="1" class="text-[#2E5B2A] disabled:opacity-40" aria-label="Tambah">
+                                        <x-ikon nama="plus" class="h-4 w-4" sw="2.4" />
+                                    </button>
+                                </div>
+                            </div>
+                        @else
+                            <div class="w-[8.5rem] shrink-0 text-right">
+                                <p class="text-[0.78125rem] text-[#6B7265]">{{ $angka($b->jumlah) }} {{ $b->r->satuan }}</p>
+                                <p class="mt-0.5 text-[0.9375rem] font-bold text-[#1C2118]">{{ $rp($b->subtotal) }}</p>
+                            </div>
+                        @endif
                     </div>
-                @endunless
+                @endforeach
             </div>
+
+            @unless ($tunggal)
+                <p class="mt-2 text-[0.75rem] text-[#6B7265]">Ingin mengubah jumlah atau barangnya? <a href="{{ $ke('buyer.keranjang.index') }}" class="font-semibold text-[#2E5B2A] hover:underline">Kembali ke keranjang</a>.</p>
+            @endunless
         </section>
 
         {{-- Data pembeli --}}
@@ -163,7 +195,7 @@
                         </span>
                         <span id="cod-tidak" class="{{ $codBisa ? 'hidden' : '' }}">
                             <span class="block text-[0.9375rem] font-bold leading-5 text-[#6B7265]">COD tidak tersedia</span>
-                            <span class="mt-0.5 block text-[0.78125rem] leading-[1.125rem] text-[#6B7265]">Kota Anda (<span data-isi-kota-pembeli>{{ $kotaPembeli }}</span>) berbeda dengan peternak ({{ $r->kota }}). COD hanya untuk transaksi dalam satu kota/kabupaten.</span>
+                            <span class="mt-0.5 block text-[0.78125rem] leading-[1.125rem] text-[#6B7265]">Kota Anda (<span data-isi-kota-pembeli>{{ $kotaPembeli }}</span>) berbeda dengan peternak ({{ $toko->kota }}). COD hanya untuk transaksi dalam satu kota/kabupaten.</span>
                         </span>
                     </span>
                     <span id="pil-cod" class="{{ $codBisa ? '' : 'hidden' }} absolute right-[1.125rem] top-[1.125rem] inline-flex h-[1.375rem] items-center rounded-full bg-[#FEF3C7] px-2 text-[0.6875rem] font-semibold text-[#B45309]">Satu kota/kabupaten</span>
@@ -180,15 +212,21 @@
             <h2 class="text-[0.9375rem] font-bold leading-[1.125rem] text-[#1C2118]">Rincian pembayaran</h2>
 
             <dl class="mt-4 space-y-3 text-[0.8125rem] leading-[1.125rem]">
-                <div class="flex justify-between"><dt class="text-[#6B7265]">{{ \Illuminate\Support\Str::words($r->nama, 4, '') }}</dt><dd id="rin-jumlah" class="font-medium text-[#1C2118]">× {{ $angka(old('jumlah', $jumlah)) }} {{ $r->satuan }}</dd></div>
-                <div class="flex justify-between"><dt class="text-[#6B7265]">Harga satuan</dt><dd class="font-medium text-[#1C2118]">{{ $rp($r->harga) }}</dd></div>
-                <div class="flex justify-between"><dt class="text-[#6B7265]">Subtotal</dt><dd id="rin-subtotal" class="font-medium text-[#1C2118]">{{ $rp($r->harga * old('jumlah', $jumlah)) }}</dd></div>
+                @foreach ($baris as $b)
+                    <div class="flex justify-between gap-3">
+                        <dt class="min-w-0 text-[#6B7265]">
+                            <span class="block truncate">{{ \Illuminate\Support\Str::words($b->r->nama, 4, '') }}</span>
+                            <span class="text-[0.71875rem]">{{ $rp($b->r->harga) }} × <span @if ($bisaUbahJumlah) id="rin-jumlah" @endif>{{ $angka(old('jumlah', $b->jumlah)) }}</span> {{ $b->r->satuan }}</span>
+                        </dt>
+                        <dd @if ($bisaUbahJumlah) id="rin-subtotal" @endif class="shrink-0 font-medium text-[#1C2118]">{{ $rp($b->r->harga * old('jumlah', $b->jumlah)) }}</dd>
+                    </div>
+                @endforeach
             </dl>
 
             <div class="mt-[1.65rem] border-t border-[#EDEDE6] pt-[0.8rem]">
                 <div class="flex items-center justify-between">
                     <span class="text-[0.84375rem] font-bold text-[#1C2118]">Total pembayaran</span>
-                    <span id="rin-total" class="text-[1.375rem] font-extrabold leading-7 text-[#2E5B2A]">{{ $rp($r->harga * old('jumlah', $jumlah)) }}</span>
+                    <span id="rin-total" class="text-[1.375rem] font-extrabold leading-7 text-[#2E5B2A]">{{ $rp($baris->sum(fn ($b) => $b->r->harga * old('jumlah', $b->jumlah))) }}</span>
                 </div>
                 <p class="mt-1.5 text-[0.71875rem] leading-4 text-[#6B7265]">Tanpa biaya kirim: tidak ada kurir atau ekspedisi.</p>
             </div>
@@ -231,8 +269,9 @@
 <script>
 (function () {
     var f = document.getElementById('form-pesan');
+    var jumlah = f.querySelector('[name=jumlah]');                   // hanya ada bila pesanan satu barang
+    var ubah = f.dataset.mode === 'ubah' && jumlah;
     var harga = parseFloat(f.dataset.harga), stok = parseFloat(f.dataset.stok), satuan = f.dataset.satuan;
-    var jumlah = f.querySelector('[name=jumlah]');
     var kota = f.querySelector('[name=kota_kabupaten]');
     var kotaPenjual = f.dataset.kotaPenjual;
     var radioCod = document.getElementById('radio-cod');
@@ -242,11 +281,12 @@
     var kunci = function (v) { return (v || '').toLowerCase().trim().replace(/^(kota|kabupaten|kab\.?)\s+/, '').trim(); };
 
     function hitung() {
+        if (!ubah) { return; }
         var n = parseFloat(jumlah.value) || 1;
         var teks = n.toLocaleString('id-ID');
         var tampil = document.getElementById('tampil-jumlah');
         if (tampil) tampil.textContent = teks;
-        document.getElementById('rin-jumlah').textContent = '× ' + teks + ' ' + satuan;
+        document.getElementById('rin-jumlah').textContent = teks;
         document.getElementById('rin-subtotal').textContent = uang(harga * n);
         document.getElementById('rin-total').textContent = uang(harga * n);
         f.querySelectorAll('[data-ubah-jumlah]').forEach(function (b) {

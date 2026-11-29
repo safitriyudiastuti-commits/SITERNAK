@@ -26,7 +26,8 @@ class PesananSayaController extends Controller
             'dibatalkan',
         ];
 
-        $query = Order::where('buyer_id', Auth::id())
+        $query = Order::with(['items', 'store'])
+            ->where('buyer_id', Auth::id())
             ->latest();
 
         if (
@@ -48,7 +49,9 @@ class PesananSayaController extends Controller
     {
         $pesanan = Order::with([
             'store',
+            'items',
             'livestock',
+            'livestockProduct',
             'statusHistories.actor',
         ])
             ->where('buyer_id', Auth::id())
