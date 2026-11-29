@@ -19,11 +19,6 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
@@ -40,5 +35,17 @@ class User extends Authenticatable
     public function storeApplications(): HasMany
     {
         return $this->hasMany(StoreApplication::class);
+    }
+
+    // Percakapan yang dimiliki sebagai pembeli.
+    public function buyerConversations(): HasMany
+    {
+        return $this->hasMany(Conversation::class, 'buyer_id');
+    }
+
+    // Semua pesan yang dikirim oleh pengguna.
+    public function sentMessages(): HasMany
+    {
+        return $this->hasMany(Message::class, 'sender_id');
     }
 }

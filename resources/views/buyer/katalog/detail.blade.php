@@ -67,9 +67,15 @@
             : null,
     ]);
 
-$urlPesan = $ke('buyer.pemesanan.create', [    'tipe' => $r->tipe,
-    'item' => $r->id,
+    $urlPesan = $ke('buyer.pemesanan.create', [
+        'tipe' => $r->tipe,
+        'item' => $r->id,
     ]);
+
+    // URL untuk membuka percakapan dengan pemilik toko.
+    $urlChat = !empty($r->store_id) && Route::has('buyer.chat.open')
+        ? route('buyer.chat.open', $r->store_id)
+        : '#';
 
     $pill = 'inline-flex h-6 items-center rounded-full px-2 text-[0.71875rem] font-semibold';
 @endphp
@@ -247,7 +253,7 @@ $urlPesan = $ke('buyer.pemesanan.create', [    'tipe' => $r->tipe,
             </dl>
         </section>
 
-        {{-- Harga + tombol pesan --}}
+        {{-- Harga + tombol pesan dan chat --}}
         <section class="mt-4 rounded-[0.875rem] border border-[#D5E4CF] bg-[#E9F1E6] px-5 pb-5 pt-[1.15rem]">
             <div class="flex items-baseline justify-between">
                 <span class="text-[0.78125rem] text-[#6B7265]">
@@ -259,12 +265,36 @@ $urlPesan = $ke('buyer.pemesanan.create', [    'tipe' => $r->tipe,
                 </span>
             </div>
 
+            {{-- Tombol pesan --}}
             <a
                 href="{{ $urlPesan }}"
                 class="mt-3 flex h-[3.125rem] items-center justify-center rounded-[0.625rem] bg-[#2E5B2A] text-[0.9375rem] font-semibold text-white hover:bg-[#1F421C]"
             >
                 Pesan Sekarang
             </a>
+
+            {{-- Tombol chat dengan penjual --}}
+            @if ($urlChat !== '#')
+                <a
+                    href="{{ $urlChat }}"
+                    class="mt-2 flex h-[3.125rem] items-center justify-center gap-2 rounded-[0.625rem] border border-[#2E5B2A] bg-white text-[0.9375rem] font-semibold text-[#2E5B2A] transition hover:bg-[#F1F6EE]"
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        class="h-5 w-5"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.9L3 21l1.9-5.5a8.4 8.4 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8v.5Z"/>
+                        <path d="M8 10h8M8 14h5"/>
+                    </svg>
+
+                    Chat dengan Penjual
+                </a>
+            @endif
 
             @if (! $individual && Route::has('buyer.keranjang.tambah'))
                 <form method="POST" action="{{ route('buyer.keranjang.tambah') }}" class="mt-2">

@@ -24,9 +24,11 @@
     @php
         $statusLabel = [
             'menunggu_konfirmasi' => 'Menunggu Konfirmasi',
+            'dikonfirmasi' => 'Pesanan Dikonfirmasi',
             'diproses' => 'Sedang Diproses',
             'dikirim' => 'Sedang Dikirim',
             'selesai' => 'Pesanan Selesai',
+            'ditolak' => 'Pesanan Ditolak',
             'dibatalkan' => 'Pesanan Dibatalkan',
         ];
 
@@ -117,6 +119,46 @@
         @endforelse
     </div>
 
+    {{-- Chat dengan Penjual --}}
+    @if ($pesanan->store && Route::has('buyer.chat.open'))
+        <div class="mb-6 rounded-2xl border border-green-200 bg-green-50 p-6">
+            <div class="flex items-start gap-3">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
+                    <svg
+                        viewBox="0 0 24 24"
+                        class="h-6 w-6"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.9L3 21l1.9-5.5a8.4 8.4 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8v.5Z"/>
+                        <path d="M8 10h8M8 14h5"/>
+                    </svg>
+                </div>
+
+                <div class="min-w-0 flex-1">
+                    <h2 class="font-bold text-green-900">
+                        Butuh informasi lebih lanjut?
+                    </h2>
+
+                    <p class="mt-2 text-sm text-green-800">
+                        Hubungi penjual untuk bertanya mengenai pesanan
+                        {{ $pesanan->nama_item }}.
+                    </p>
+
+                    <a
+                        href="{{ route('buyer.chat.open', $pesanan->store_id) }}"
+                        class="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-green-800"
+                    >
+                        Chat dengan Penjual
+                    </a>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- Informasi Barang --}}
     <div class="mb-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 class="mb-4 text-lg font-bold text-slate-800">
@@ -197,6 +239,7 @@
 
     {{-- Ulasan --}}
     @php($ulasan = $pesanan->review)
+
     @if ($pesanan->status === 'selesai')
         <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             @if (session('success'))
@@ -217,15 +260,21 @@
 
             @if ((int) auth()->id() === (int) $pesanan->buyer_id && $ulasan)
                 <h2 class="font-bold text-slate-800">Ulasan Anda</h2>
+
                 <div class="mt-3 flex items-center gap-1 text-amber-500" aria-label="Rating {{ $ulasan->rating }} dari 5">
                     @for ($bintang = 1; $bintang <= 5; $bintang++)
                         <span aria-hidden="true">{{ $bintang <= $ulasan->rating ? '★' : '☆' }}</span>
                     @endfor
-                    <span class="ml-2 text-sm font-semibold text-slate-700">{{ $ulasan->rating }}/5</span>
+
+                    <span class="ml-2 text-sm font-semibold text-slate-700">
+                        {{ $ulasan->rating }}/5
+                    </span>
                 </div>
 
                 @if ($ulasan->komentar)
-                    <p class="mt-3 whitespace-pre-line text-sm text-slate-600">{{ $ulasan->komentar }}</p>
+                    <p class="mt-3 whitespace-pre-line text-sm text-slate-600">
+                        {{ $ulasan->komentar }}
+                    </p>
                 @endif
 
                 @if ($ulasan->foto_path)
@@ -243,44 +292,67 @@
                         <p class="mt-2 text-xs text-green-700">{{ $ulasan->dibalas_at?->format('d M Y, H:i') }}</p>
                     </div>
                 @endif
+
             @elseif ((int) auth()->id() === (int) $pesanan->buyer_id)
-                <h2 class="font-bold text-slate-800">Bagaimana pengalaman Anda?</h2>
-                <p class="mt-1 text-sm text-slate-500">Bagikan penilaian untuk pesanan ini kepada pembeli lain.</p>
+                <h2 class="font-bold text-slate-800">
+                    Bagaimana pengalaman Anda?
+                </h2>
+
+                <p class="mt-1 text-sm text-slate-500">
+                    Bagikan penilaian untuk pesanan ini kepada pembeli lain.
+                </p>
 
                 <form action="{{ route('buyer.ulasan.store', $pesanan->id) }}" method="POST" enctype="multipart/form-data" class="mt-5 space-y-4">
                     @csrf
+
                     <fieldset>
-                        <legend class="mb-2 text-sm font-medium text-slate-700">Rating <span class="text-red-600">*</span></legend>
+                        <legend class="mb-2 text-sm font-medium text-slate-700">
+                            Rating <span class="text-red-600">*</span>
+                        </legend>
+
                         <div class="flex flex-row-reverse justify-end gap-1">
                             @for ($bintang = 5; $bintang >= 1; $bintang--)
                                 <label class="cursor-pointer text-3xl leading-none text-slate-300 has-[:checked]:text-amber-400">
                                     <input type="radio" name="rating" value="{{ $bintang }}" required
                                            @checked((string) old('rating') === (string) $bintang)
                                            class="peer sr-only">
+
                                     <span aria-hidden="true" class="peer-checked:text-amber-400 hover:text-amber-300">★</span>
                                     <span class="sr-only">{{ $bintang }} bintang</span>
                                 </label>
                             @endfor
                         </div>
+
                         @error('rating')
                             <p class="mt-1 text-sm text-red-700">{{ $message }}</p>
                         @enderror
                     </fieldset>
 
                     <div>
-                        <label for="komentar-ulasan" class="mb-1 block text-sm font-medium text-slate-700">Komentar (opsional)</label>
+                        <label for="komentar-ulasan" class="mb-1 block text-sm font-medium text-slate-700">
+                            Komentar (opsional)
+                        </label>
+
                         <textarea id="komentar-ulasan" name="komentar" rows="4" maxlength="1000"
                                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-100">{{ old('komentar') }}</textarea>
+
                         @error('komentar')
                             <p class="mt-1 text-sm text-red-700">{{ $message }}</p>
                         @enderror
                     </div>
 
                     <div>
-                        <label for="foto-ulasan" class="mb-1 block text-sm font-medium text-slate-700">Foto (opsional)</label>
+                        <label for="foto-ulasan" class="mb-1 block text-sm font-medium text-slate-700">
+                            Foto (opsional)
+                        </label>
+
                         <input id="foto-ulasan" type="file" name="foto" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200">
-                        <p class="mt-1 text-xs text-slate-500">JPG, PNG, atau WEBP; maksimal 5 MB.</p>
+
+                        <p class="mt-1 text-xs text-slate-500">
+                            JPG, PNG, atau WEBP; maksimal 5 MB.
+                        </p>
+
                         @error('foto')
                             <p class="mt-1 text-sm text-red-700">{{ $message }}</p>
                         @enderror

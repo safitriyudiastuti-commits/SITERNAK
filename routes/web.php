@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Buyer\KatalogController;
 use App\Http\Controllers\Buyer\PemesananController;
 use App\Http\Controllers\Buyer\UlasanController;
+use App\Http\Controllers\Buyer\ChatController;
 
 // Halaman depan.
 Route::get('/', function () {
@@ -75,3 +76,33 @@ Route::middleware('auth')
     ->post('/pesanan/{order}/ulasan', [UlasanController::class, 'store'])
     ->whereNumber('order')
     ->name('buyer.ulasan.store');
+
+    // Buyer: chat dengan penjual.
+Route::middleware('auth')
+    ->prefix('chat')
+    ->name('buyer.chat.')
+    ->controller(ChatController::class)
+    ->group(function () {
+        Route::get('/', 'index')
+            ->name('index');
+
+        // Memperbarui daftar percakapan secara otomatis.
+        Route::get('/updates', 'updates')
+            ->name('updates');
+
+        Route::get('/toko/{store}', 'open')
+            ->whereNumber('store')
+            ->name('open');
+
+        Route::get('/{conversation}/messages', 'messages')
+            ->whereNumber('conversation')
+            ->name('messages');
+
+        Route::get('/{conversation}', 'show')
+            ->whereNumber('conversation')
+            ->name('show');
+
+        Route::post('/{conversation}', 'send')
+            ->whereNumber('conversation')
+            ->name('send');
+    });

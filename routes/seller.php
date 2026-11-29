@@ -11,6 +11,7 @@ use App\Http\Controllers\Seller\StoreApplicationController;
 use App\Http\Controllers\Seller\StoreProfileController;
 use App\Http\Controllers\Seller\StoreVerificationController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Seller\ChatController;
 
 Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () {
 
@@ -61,5 +62,25 @@ Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () 
         Route::get('toko/verifikasi/dokumen/{document}', [StoreVerificationController::class, 'document'])
             ->name('toko.verifikasi.dokumen');
 
+        // Fitur chat dengan pembeli.
+        Route::get('chat', [ChatController::class, 'index'])
+            ->name('chat.index');
+
+        // Memperbarui daftar percakapan secara otomatis.
+        Route::get('chat/updates', [ChatController::class, 'updates'])
+            ->name('chat.updates');
+
+        // Mengambil pesan terbaru secara otomatis.
+        Route::get('chat/{conversation}/messages', [ChatController::class, 'messages'])
+            ->whereNumber('conversation')
+            ->name('chat.messages');
+
+        Route::get('chat/{conversation}', [ChatController::class, 'show'])
+            ->whereNumber('conversation')
+            ->name('chat.show');
+
+        Route::post('chat/{conversation}', [ChatController::class, 'send'])
+            ->whereNumber('conversation')
+            ->name('chat.send');
     });
 });

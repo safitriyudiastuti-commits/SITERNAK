@@ -94,7 +94,7 @@
                 ['label' => 'Ternak Hidup', 'href' => route('seller.ternak.index'), 'icon' => 'M4 7h16M4 12h16M4 17h16M7 4v16'],
                 ['label' => 'Hasil Ternak', 'href' => route('seller.hasil-ternak.index'), 'route' => 'seller.hasil-ternak.*', 'icon' => 'M12 3v18M5 8c0 3 3 4 7 4s7-1 7-4M5 16c0-3 3-4 7-4s7 1 7 4'],
                 ['label' => 'Pesanan Masuk', 'href' => route('seller.pesanan.index'), 'route' => 'seller.pesanan.*', 'icon' => 'M4 5h16v14H4zM8 9h8M8 13h5'],
-                ['label' => 'Pesanan', 'href' => '#', 'icon' => 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5'],
+                ['label' => 'Chat dengan Pembeli', 'href' => route('seller.chat.index'), 'route' => 'seller.chat.*', 'icon' => 'M4 5h16v12H9l-5 4zM8 9h8M8 13h5'],
             ],
         ],
         [
