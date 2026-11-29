@@ -61,6 +61,11 @@ class Store extends Model
         return $this->hasMany(Review::class);
     }
 
+    public function conversations(): HasMany
+    {
+        return $this->hasMany(Conversation::class);
+    }
+
     public function isOnVacation(): bool
     {
         return $this->vacation_mode
@@ -103,6 +108,7 @@ class Store extends Model
         if (! $this->submitted_at) {
             return self::SLA_HOURS;
         }
+
         $deadline = $this->submitted_at->getTimestamp() + self::SLA_HOURS * 3600;
         $seconds = $deadline - Carbon::now()->getTimestamp();
 
@@ -146,6 +152,7 @@ class Store extends Model
         if (! $this->owner) {
             return null;
         }
+
         foreach ($keys as $key) {
             if (! empty($this->owner->{$key})) {
                 return $this->owner->{$key};

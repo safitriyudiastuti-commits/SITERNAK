@@ -64,8 +64,7 @@
         ['Beranda', 'home', $ke('buyer.beranda'), request()->routeIs('buyer.beranda', 'buyer.cara-memesan')],
         ['Katalog Ternak', 'grid', $ke('buyer.katalog.index'), request()->routeIs('buyer.katalog.*', 'buyer.pemesanan.*')],
         ['Pesanan Saya', 'box', $ke('buyer.pesanan.index'), request()->routeIs('buyer.pesanan.*', 'buyer.pembayaran.*', 'buyer.ulasan.*')],
-        ['Pesan', 'chat', $ke('buyer.pesan.index'), request()->routeIs('buyer.pesan.*')],
-    ];
+       ['Pesan', 'chat', $ke('buyer.chat.index'), request()->routeIs('buyer.chat.*')],];
 
     $itemAktif = 'bg-[#E9F1E6] font-semibold text-[#2E5B2A]';
     $itemBiasa = 'font-medium text-[#4B5245] hover:bg-[#F1F3EE]';
