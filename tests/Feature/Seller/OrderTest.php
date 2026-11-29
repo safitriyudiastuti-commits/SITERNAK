@@ -340,6 +340,107 @@ class OrderTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_seller_prepares_paid_confirmed_order_for_shipment_and_notifies_buyer(): void
+    {
+        Notification::fake();
+        [$seller, $store] = $this->sellerWithStore();
+        $order = $this->createOrder($store, 'dikonfirmasi', 'ORD-SHIPMENT-READY', null, 'sah');
+
+        $this->actingAs($seller)
+            ->get(route('seller.pesanan.show', $order))
+            ->assertOk()
+            ->assertSee('Siapkan pengiriman')
+            ->assertSee(route('seller.pesanan.siapkan-pengiriman', $order), false)
+            ->assertSee('id="shipment-preparation-dialog"', false);
+
+        $this->actingAs($seller)
+            ->post(route('seller.pesanan.siapkan-pengiriman', $order))
+            ->assertRedirect(route('seller.pesanan.show', $order))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'diproses',
+            'status_bayar' => 'sah',
+        ]);
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $order->id,
+            'actor_id' => $seller->id,
+            'status' => 'diproses',
+            'keterangan' => 'Peternak menyiapkan pesanan untuk dikirim.',
+        ]);
+        Notification::assertSentTo($order->buyer, \App\Notifications\ShipmentPreparationStarted::class);
+    }
+
+    public function test_shipment_preparation_rejects_invalid_order_state_and_other_store(): void
+    {
+        Notification::fake();
+        [$seller, $store] = $this->sellerWithStore();
+        [, $otherStore] = $this->sellerWithStore();
+        $notConfirmed = $this->createOrder($store, 'menunggu_konfirmasi', 'ORD-SHIPMENT-PENDING', null, 'sah');
+        $notPaid = $this->createOrder($store, 'dikonfirmasi', 'ORD-SHIPMENT-UNPAID', null, 'belum');
+        $otherStoreOrder = $this->createOrder($otherStore, 'dikonfirmasi', 'ORD-SHIPMENT-OTHER', null, 'sah');
+
+        $this->actingAs($seller)
+            ->from(route('seller.pesanan.show', $notConfirmed))
+            ->post(route('seller.pesanan.siapkan-pengiriman', $notConfirmed))
+            ->assertRedirect(route('seller.pesanan.show', $notConfirmed))
+            ->assertSessionHasErrors('status');
+
+        $this->actingAs($seller)
+            ->from(route('seller.pesanan.show', $notPaid))
+            ->post(route('seller.pesanan.siapkan-pengiriman', $notPaid))
+            ->assertRedirect(route('seller.pesanan.show', $notPaid))
+            ->assertSessionHasErrors('status');
+
+        $this->actingAs($seller)
+            ->post(route('seller.pesanan.siapkan-pengiriman', $otherStoreOrder))
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('orders', ['id' => $notConfirmed->id, 'status' => 'menunggu_konfirmasi']);
+        $this->assertDatabaseHas('orders', ['id' => $notPaid->id, 'status' => 'dikonfirmasi']);
+        Notification::assertNothingSent();
+    }
+
+    public function test_shipment_preparation_cannot_be_repeated(): void
+    {
+        Notification::fake();
+        [$seller, $store] = $this->sellerWithStore();
+        $order = $this->createOrder($store, 'dikonfirmasi', 'ORD-SHIPMENT-ONCE', null, 'sah');
+
+        $this->actingAs($seller)->post(route('seller.pesanan.siapkan-pengiriman', $order))->assertRedirect();
+        $this->actingAs($seller)
+            ->from(route('seller.pesanan.show', $order))
+            ->post(route('seller.pesanan.siapkan-pengiriman', $order))
+            ->assertRedirect(route('seller.pesanan.show', $order))
+            ->assertSessionHasErrors('status');
+
+        $this->assertSame(1, OrderStatusHistory::query()->where('order_id', $order->id)->where('status', 'diproses')->where('keterangan', 'Peternak menyiapkan pesanan untuk dikirim.')->count());
+        Notification::assertSentToTimes($order->buyer, \App\Notifications\ShipmentPreparationStarted::class, 1);
+    }
+
+    public function test_shipment_preparation_rolls_back_if_history_cannot_be_created(): void
+    {
+        Notification::fake();
+        [$seller, $store] = $this->sellerWithStore();
+        $order = $this->createOrder($store, 'dikonfirmasi', 'ORD-SHIPMENT-ROLLBACK', null, 'sah');
+
+        OrderStatusHistory::creating(static function (): void {
+            throw new RuntimeException('History write failed.');
+        });
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($seller)->post(route('seller.pesanan.siapkan-pengiriman', $order));
+            $this->fail('The failed history write should bubble up.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('History write failed.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'dikonfirmasi', 'status_bayar' => 'sah']);
+        Notification::assertNothingSent();
+    }
+
     public function test_reject_requires_a_reason_and_records_rejection_history(): void
     {
         [$seller, $store] = $this->sellerWithStore();
