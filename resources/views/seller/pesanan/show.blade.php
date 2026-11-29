@@ -60,17 +60,24 @@
     <section class="grid gap-5 lg:grid-cols-2">
         <div class="rounded-xl border border-gray-200 bg-white p-5">
             <h2 class="text-base font-bold text-gray-900">Informasi barang</h2>
-            <dl class="mt-4 space-y-3 text-sm">
-                <div><dt class="text-xs text-gray-500">Item</dt><dd class="mt-1 font-medium text-gray-900">{{ $order->nama_item }}</dd></div>
-                @if ($order->livestockProduct?->commodityType)
-                    <div><dt class="text-xs text-gray-500">Jenis produk</dt><dd class="mt-1 text-gray-800">{{ $order->livestockProduct->commodityType->name }}</dd></div>
-                @elseif ($order->livestock)
-                    <div><dt class="text-xs text-gray-500">Data ternak</dt><dd class="mt-1 text-gray-800">{{ $order->livestock->nama_kode ?: $order->livestock->commodityType?->name }}</dd></div>
-                @endif
-                <div><dt class="text-xs text-gray-500">Jumlah</dt><dd class="mt-1 text-gray-800">{{ number_format((float) $order->jumlah, 2, ',', '.') }} {{ $order->satuan }}</dd></div>
-                <div><dt class="text-xs text-gray-500">Harga satuan</dt><dd class="mt-1 text-gray-800">Rp{{ number_format((float) $order->harga_satuan, 0, ',', '.') }}</dd></div>
-                <div><dt class="text-xs text-gray-500">Total</dt><dd class="mt-1 text-lg font-bold text-gray-900">Rp{{ number_format((float) $order->total_harga, 0, ',', '.') }}</dd></div>
-            </dl>
+
+            @if ($order->items->isNotEmpty())
+                {{-- Pesanan berisi satu atau beberapa barang dari toko ini --}}
+                <x-rincian-pesanan :order="$order" />
+            @else
+                {{-- Pesanan lama (satu barang, tanpa rincian) --}}
+                <dl class="mt-4 space-y-3 text-sm">
+                    <div><dt class="text-xs text-gray-500">Item</dt><dd class="mt-1 font-medium text-gray-900">{{ $order->nama_item }}</dd></div>
+                    @if ($order->livestockProduct?->commodityType)
+                        <div><dt class="text-xs text-gray-500">Jenis produk</dt><dd class="mt-1 text-gray-800">{{ $order->livestockProduct->commodityType->name }}</dd></div>
+                    @elseif ($order->livestock)
+                        <div><dt class="text-xs text-gray-500">Data ternak</dt><dd class="mt-1 text-gray-800">{{ $order->livestock->nama_kode ?: $order->livestock->commodityType?->name }}</dd></div>
+                    @endif
+                    <div><dt class="text-xs text-gray-500">Jumlah</dt><dd class="mt-1 text-gray-800">{{ number_format((float) $order->jumlah, 2, ',', '.') }} {{ $order->satuan }}</dd></div>
+                    <div><dt class="text-xs text-gray-500">Harga satuan</dt><dd class="mt-1 text-gray-800">Rp{{ number_format((float) $order->harga_satuan, 0, ',', '.') }}</dd></div>
+                    <div><dt class="text-xs text-gray-500">Total</dt><dd class="mt-1 text-lg font-bold text-gray-900">Rp{{ number_format((float) $order->total_harga, 0, ',', '.') }}</dd></div>
+                </dl>
+            @endif
         </div>
 
         <div class="space-y-5">

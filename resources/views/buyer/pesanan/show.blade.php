@@ -123,26 +123,36 @@
             Informasi Pesanan
         </h2>
 
-        <p class="font-semibold text-slate-800">
-            {{ $pesanan->nama_item }}
-        </p>
+        @if ($pesanan->items->isNotEmpty())
+            {{-- Pesanan berisi satu atau beberapa barang dari satu toko --}}
+            @if ($pesanan->store)
+                <p class="text-sm text-slate-500">Toko: <span class="font-semibold text-slate-800">{{ $pesanan->store->name }}</span></p>
+            @endif
 
-        <div class="mt-4 space-y-2 text-sm text-slate-600">
-            <div class="flex justify-between gap-4">
-                <span>Jumlah</span>
-                <span>{{ number_format((float) $pesanan->jumlah, 2, ',', '.') }} {{ $pesanan->satuan ?? 'ekor' }}</span>
-            </div>
+            <x-rincian-pesanan :order="$pesanan" />
+        @else
+            {{-- Pesanan lama (satu barang, tanpa rincian) --}}
+            <p class="font-semibold text-slate-800">
+                {{ $pesanan->nama_item }}
+            </p>
 
-            <div class="flex justify-between gap-4">
-                <span>Harga satuan</span>
-                <span>Rp{{ number_format((float) $pesanan->harga_satuan, 0, ',', '.') }}</span>
-            </div>
+            <div class="mt-4 space-y-2 text-sm text-slate-600">
+                <div class="flex justify-between gap-4">
+                    <span>Jumlah</span>
+                    <span>{{ number_format((float) $pesanan->jumlah, 2, ',', '.') }} {{ $pesanan->satuan ?? 'ekor' }}</span>
+                </div>
 
-            <div class="flex justify-between gap-4 border-t pt-3 font-bold text-slate-800">
-                <span>Total</span>
-                <span>Rp{{ number_format((float) $pesanan->total_harga, 0, ',', '.') }}</span>
+                <div class="flex justify-between gap-4">
+                    <span>Harga satuan</span>
+                    <span>Rp{{ number_format((float) $pesanan->harga_satuan, 0, ',', '.') }}</span>
+                </div>
+
+                <div class="flex justify-between gap-4 border-t pt-3 font-bold text-slate-800">
+                    <span>Total</span>
+                    <span>Rp{{ number_format((float) $pesanan->total_harga, 0, ',', '.') }}</span>
+                </div>
             </div>
-        </div>
+        @endif
     </div>
 
     {{-- Informasi Penerima --}}

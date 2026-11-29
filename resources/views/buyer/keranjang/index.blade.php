@@ -16,7 +16,7 @@
     <span class="font-semibold text-[#1C2118]">Keranjang Saya</span>
 </nav>
 <h1 class="mt-3 text-[1.75rem] font-extrabold leading-[2.125rem] text-[#1C2118]">Keranjang saya</h1>
-<p class="mt-[0.4375rem] text-sm leading-5 text-[#6B7265]">Simpan batch dan hasil ternak sebelum memesan. Setiap barang dipesan terpisah.</p>
+<p class="mt-[0.4375rem] text-sm leading-5 text-[#6B7265]">Centang barang yang ingin dipesan. Barang dari satu toko dipesan dalam satu pesanan.</p>
 
 {{-- Area yang diperbarui tanpa memuat ulang halaman (lihat skrip di bawah) --}}
 <div id="keranjang-area" data-total="{{ $total }}" style="transition: opacity .15s">
@@ -43,8 +43,12 @@
                 <div class="divide-y divide-[#EDEDE6]">
                     @foreach ($baris as $x)
                         @php $r = $x->r; @endphp
-                        <article data-item data-harga="{{ $r->harga }}" data-stok="{{ $r->stok }}" data-jumlah="{{ $x->jumlah }}"
+                        <article data-item data-id="{{ $x->id }}" data-harga="{{ $r->harga }}" data-stok="{{ $r->stok }}" data-jumlah="{{ $x->jumlah }}"
                                  class="flex items-center gap-4 px-5 py-4 transition-opacity">
+                            {{-- Kotak centang: ikut dipesan atau tidak (terhubung ke form "Pesan" milik toko ini) --}}
+                            <input type="checkbox" name="keranjang[]" value="{{ $x->id }}" form="pesan-{{ $penjualId }}" checked data-pilih
+                                   class="h-[1.125rem] w-[1.125rem] shrink-0 cursor-pointer accent-[#2E5B2A]" aria-label="Pilih barang ini">
+
                             <x-ilustrasi :r="$r" class="h-[4.5rem] w-[4.5rem] shrink-0 rounded-xl" ikon="h-9 w-9" />
 
                             <div class="min-w-0 flex-1">
@@ -71,18 +75,24 @@
                                 </form>
                             </div>
 
-                            <div class="w-[8.5rem] text-right">
+                            <div class="w-[7.5rem] text-right">
                                 <p data-subtotal class="text-[1.0625rem] font-bold text-[#2E5B2A]">{{ $rp($x->subtotal) }}</p>
-                                <a href="{{ $ke('buyer.pemesanan.create', ['tipe' => $r->tipe, 'item' => $r->id, 'jumlah' => $x->jumlah]) }}"
-                                   class="mt-1.5 inline-flex h-8 items-center rounded-lg bg-[#2E5B2A] px-4 text-xs font-semibold text-white hover:bg-[#1F421C]">Pesan</a>
                             </div>
                         </article>
                     @endforeach
                 </div>
 
-                <footer class="flex h-12 items-center justify-between border-t border-[#EDEDE6] bg-[#FAFAF7] px-5 text-[0.8125rem]">
-                    <span class="text-[#6B7265]">Subtotal {{ $baris->count() }} barang</span>
-                    <span data-grup-subtotal class="font-bold text-[#1C2118]">{{ $rp($baris->sum('subtotal')) }}</span>
+                <footer class="flex min-h-[3.5rem] items-center justify-between gap-3 border-t border-[#EDEDE6] bg-[#FAFAF7] px-5 py-2 text-[0.8125rem]">
+                    <span class="text-[#6B7265]"><span data-grup-jumlah>{{ $baris->count() }}</span> barang dipilih</span>
+                    <div class="flex items-center gap-4">
+                        <span data-grup-subtotal class="font-bold text-[#1C2118]">{{ $rp($baris->sum('subtotal')) }}</span>
+                        <form id="pesan-{{ $penjualId }}" method="GET" action="{{ $ke('buyer.pemesanan.create') }}">
+                            <button type="submit" data-pesan
+                                    class="inline-flex h-9 items-center rounded-lg bg-[#2E5B2A] px-5 text-xs font-semibold text-white hover:bg-[#1F421C] disabled:cursor-not-allowed disabled:opacity-40">
+                                Pesan (<span data-grup-jumlah>{{ $baris->count() }}</span>)
+                            </button>
+                        </form>
+                    </div>
                 </footer>
             </section>
         @empty
@@ -106,7 +116,7 @@
 
         <div class="flex gap-3 rounded-[0.875rem] border border-[#E4E4DC] bg-white p-5 text-[0.78125rem] leading-[1.125rem] text-[#6B7265]">
             <x-ikon nama="info" class="mt-0.5 h-5 w-5 shrink-0 text-[#2E5B2A]" />
-            <p>Ternak individual (satu ekor) tidak masuk keranjang karena langsung dikunci saat dipesan. Gunakan tombol <b class="text-[#1C2118]">Pesan Sekarang</b> di halaman detail.</p>
+            <p>Satu pesanan hanya untuk satu toko, tapi boleh berisi beberapa barang. Untuk toko lain, tekan <b class="text-[#1C2118]">Pesan</b> di kotak toko itu. Ternak individual (satu ekor) lewat tombol <b class="text-[#1C2118]">Pesan Sekarang</b> di halaman detail.</p>
         </div>
     </aside>
 </div>
@@ -116,7 +126,7 @@
 
 @push('scripts')
 <script>
-    // Tombol − / + dan Hapus bekerja TANPA memuat ulang halaman: angka berubah seketika di layar,
+    // Kotak centang, tombol − / + dan Hapus bekerja TANPA memuat ulang halaman: angka berubah seketika,
     // permintaan dikirim di latar belakang, lalu isi keranjang disinkronkan dengan data server.
     // Kalau ada yang gagal, otomatis kembali ke muat ulang biasa.
     (function () {
@@ -145,6 +155,22 @@
             }
         }
 
+        // Subtotal dan tombol "Pesan (n)" per toko: hanya menghitung barang yang dicentang
+        function segarkanGrup(grup) {
+            var n = 0, total = 0;
+            grup.querySelectorAll('[data-item]').forEach(function (b) {
+                var cek = b.querySelector('[data-pilih]');
+                if (cek && cek.checked) {
+                    n++;
+                    total += parseFloat(b.dataset.harga) * parseFloat(b.dataset.jumlah);
+                }
+            });
+            grup.querySelector('[data-grup-subtotal]').textContent = uang(total);
+            grup.querySelectorAll('[data-grup-jumlah]').forEach(function (e) { e.textContent = n; });
+            var tombol = grup.querySelector('[data-pesan]');
+            if (tombol) { tombol.disabled = n === 0; }
+        }
+
         // Perbarui satu baris langsung di layar (sebelum server menjawab)
         function segarkanBaris(a) {
             var j = parseFloat(a.dataset.jumlah), h = parseFloat(a.dataset.harga), s = parseFloat(a.dataset.stok);
@@ -153,23 +179,30 @@
             a.querySelectorAll('form[data-arah]').forEach(function (f) {
                 f.querySelector('button').disabled = f.dataset.arah === '-1' ? j <= 1 : j >= s;
             });
-
-            var grup = a.closest('[data-grup]');
-            var total = 0;
-            grup.querySelectorAll('[data-item]').forEach(function (b) {
-                total += parseFloat(b.dataset.harga) * parseFloat(b.dataset.jumlah);
-            });
-            grup.querySelector('[data-grup-subtotal]').textContent = uang(total);
+            segarkanGrup(a.closest('[data-grup]'));
         }
 
-        // Tukar isi area dengan versi terbaru dari server
+        // Tukar isi area dengan versi terbaru dari server (centang yang dilepas tetap terlepas)
         function tukar(html) {
             var doc = new DOMParser().parseFromString(html, 'text/html');
             var baru = doc.getElementById('keranjang-area');
             if (!baru) { window.location.reload(); return; }
+
+            var dilepas = [];
+            area.querySelectorAll('[data-item]').forEach(function (b) {
+                var cek = b.querySelector('[data-pilih]');
+                if (cek && !cek.checked) { dilepas.push(b.dataset.id); }
+            });
+
             area.innerHTML = baru.innerHTML;
             area.dataset.total = baru.dataset.total;
             area.style.opacity = '';
+
+            dilepas.forEach(function (id) {
+                var b = area.querySelector('[data-item][data-id="' + id + '"]');
+                if (b) { b.querySelector('[data-pilih]').checked = false; }
+            });
+            area.querySelectorAll('[data-grup]').forEach(function (g) { segarkanGrup(g); });
             lencanaHeader(parseInt(baru.dataset.total, 10) || 0);
         }
 
@@ -185,10 +218,16 @@
                 .catch(function () { tertunda = 0; window.location.reload(); });
         }
 
+        area.addEventListener('change', function (e) {
+            if (e.target.matches && e.target.matches('[data-pilih]')) {
+                segarkanGrup(e.target.closest('[data-grup]'));
+            }
+        });
+
         area.addEventListener('submit', function (e) {
             var form = e.target;
             var aksi = form.dataset ? form.dataset.aksi : null;
-            if (!aksi) { return; }
+            if (!aksi) { return; }   // form "Pesan" milik toko: kirim biasa
 
             e.preventDefault();
             var baris = form.closest('[data-item]');
@@ -208,6 +247,8 @@
 
             kirim(form, data);
         });
+
+        area.querySelectorAll('[data-grup]').forEach(function (g) { segarkanGrup(g); });
     })();
 </script>
 @endpush
