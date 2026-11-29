@@ -145,10 +145,22 @@
     @if ($order->status === 'dikonfirmasi' && $order->status_bayar === 'sah')
         <section class="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
             <h2 class="text-base font-bold text-emerald-900">Pembayaran telah sah</h2>
-            <button type="button" class="mt-4 rounded-lg bg-[#2d5a27] px-4 py-2.5 text-sm font-semibold text-white">
+            <button type="button" data-open-shipment-confirm="shipment-preparation-dialog" class="mt-4 rounded-lg bg-[#2d5a27] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#234a1f]">
                 Siapkan pengiriman
             </button>
         </section>
+
+        <dialog id="shipment-preparation-dialog" class="m-auto w-[min(28rem,calc(100%-2rem))] rounded-2xl p-0 shadow-xl backdrop:bg-black/40">
+            <form method="POST" action="{{ route('seller.pesanan.siapkan-pengiriman', $order->id) }}" class="p-5">
+                @csrf
+                <h2 class="text-base font-bold text-gray-900">Siapkan pesanan untuk dikirim?</h2>
+                <p class="mt-2 text-sm text-gray-600">Status pesanan #{{ $order->nomor_order }} akan berubah menjadi Diproses. Pembeli akan menerima pemberitahuan.</p>
+                <div class="mt-5 flex justify-end gap-2">
+                    <button type="button" data-close-shipment-confirm="shipment-preparation-dialog" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Batal</button>
+                    <button type="submit" class="rounded-lg bg-[#2d5a27] px-4 py-2 text-sm font-semibold text-white hover:bg-[#234a1f]">Ya, siapkan pengiriman</button>
+                </div>
+            </form>
+        </dialog>
     @endif
 
     <section class="rounded-xl border border-gray-200 bg-white p-5">
@@ -178,6 +190,12 @@
         });
         document.querySelectorAll('[data-close-cod-confirm]').forEach((button) => {
             button.addEventListener('click', () => document.getElementById(button.dataset.closeCodConfirm)?.close());
+        });
+        document.querySelectorAll('[data-open-shipment-confirm]').forEach((button) => {
+            button.addEventListener('click', () => document.getElementById(button.dataset.openShipmentConfirm)?.showModal());
+        });
+        document.querySelectorAll('[data-close-shipment-confirm]').forEach((button) => {
+            button.addEventListener('click', () => document.getElementById(button.dataset.closeShipmentConfirm)?.close());
         });
     })();
 </script>

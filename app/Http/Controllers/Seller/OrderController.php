@@ -8,9 +8,11 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Store;
 use App\Notifications\CodPaymentConfirmed;
+use App\Notifications\ShipmentPreparationStarted;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class OrderController extends Controller
@@ -201,6 +203,42 @@ class OrderController extends Controller
         return redirect()
             ->route('seller.pesanan.show', $orderId)
             ->with('success', 'Pembayaran COD berhasil dikonfirmasi.');
+    }
+
+    public function prepareShipment(Request $request, int $order): RedirectResponse
+    {
+        $store = $this->activeStore($request);
+
+        $orderId = DB::transaction(function () use ($request, $store, $order): int {
+            $order = Order::query()
+                ->where('store_id', $store->id)
+                ->lockForUpdate()
+                ->findOrFail($order);
+
+            if ($order->status !== 'dikonfirmasi' || $order->status_bayar !== 'sah') {
+                throw ValidationException::withMessages([
+                    'status' => 'Pesanan harus sudah dikonfirmasi dan pembayarannya sah sebelum disiapkan untuk pengiriman.',
+                ]);
+            }
+
+            $order->update(['status' => 'diproses']);
+
+            OrderStatusHistory::create([
+                'order_id' => $order->id,
+                'actor_id' => $request->user()->id,
+                'status' => 'diproses',
+                'keterangan' => 'Peternak menyiapkan pesanan untuk dikirim.',
+                'created_at' => now(),
+            ]);
+
+            $order->buyer->notify(new ShipmentPreparationStarted($order));
+
+            return $order->id;
+        });
+
+        return redirect()
+            ->route('seller.pesanan.show', $orderId)
+            ->with('success', 'Pesanan berhasil disiapkan untuk pengiriman.');
     }
 
     private function transition(
