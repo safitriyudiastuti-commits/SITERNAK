@@ -60,9 +60,6 @@ class PesananSayaController extends Controller
         return view('buyer.pesanan.show', compact('pesanan'));
     }
 
-    return view('buyer.pesanan.show', compact('pesanan'));
-}
-
     /** Membatalkan seluruh pesanan yang masih menunggu konfirmasi. */
     public function batalkan(Request $request, int $id)
     {
