@@ -121,13 +121,28 @@
                 ['label' => 'Verifikasi Toko', 'href' => route('seller.toko.verifikasi'), 'icon' => 'M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6zM9 12l2 2 4-4'],
             ],
         ],
+       [
+    'title' => 'AKUN',
+    'items' => [
         [
-            'title' => 'AKUN',
-            'items' => [
-                ['label' => 'Kembali ke Pembeli', 'href' => '#', 'icon' => 'M10 5 3 12l7 7M3 12h18'],
-                ['label' => 'Keluar', 'href' => route('logout'), 'icon' => 'M10 5H5v14h5M14 8l4 4-4 4M8 12h10', 'logout' => true],
-            ],
+            'label' => 'Profil Saya',
+            'href' => route('profil.show'),
+            'route' => 'profil.*',
+            'icon' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0',
         ],
+        [
+            'label' => 'Kembali ke Pembeli',
+            'href' => '#',
+            'icon' => 'M10 5 3 12l7 7M3 12h18',
+        ],
+        [
+            'label' => 'Keluar',
+            'href' => route('logout'),
+            'icon' => 'M10 5H5v14h5M14 8l4 4-4 4M8 12h10',
+            'logout' => true,
+        ],
+    ],
+],
     ];
 @endphp
 <div class="seller-layout md:flex">
