@@ -34,7 +34,9 @@
                     <label for="password" class="block text-[13px] font-semibold text-[#1C2118]">
                         Kata sandi <span class="ml-1 text-[#D92D20]">*</span>
                     </label>
-                    <a href="#" class="text-[13px] font-semibold text-[#2E5B2A] hover:underline">Lupa sandi?</a>
+                    <a href="{{ route('password.request') }}" class="text-[13px] font-semibold text-[#2E5B2A] hover:underline">
+    Lupa sandi?
+</a>
                 </div>
                 <x-password-input id="password" name="password" autocomplete="current-password" />
                 @error('password')
