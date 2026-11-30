@@ -81,10 +81,12 @@
         'item' => $r->id,
     ]);
 
-    // URL untuk membuka percakapan dengan pemilik toko.
-    $urlChat = !empty($r->store_id) && Route::has('buyer.chat.open')
-        ? route('buyer.chat.open', $r->store_id)
-        : '#';
+   // URL untuk membuka percakapan dengan pemilik toko.
+$storeIdChat = $r->penjual_id ?? $r->store_id ?? null;
+
+$urlChat = !empty($storeIdChat) && Route::has('buyer.chat.open')
+    ? route('buyer.chat.open', $storeIdChat)
+    : '#';
 
     $pill = 'inline-flex h-6 items-center rounded-full px-2 text-[0.71875rem] font-semibold';
 @endphp
