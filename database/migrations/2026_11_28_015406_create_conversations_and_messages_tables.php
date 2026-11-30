@@ -55,4 +55,4 @@ return new class extends Migration
         Schema::dropIfExists('messages');
         Schema::dropIfExists('conversations');
     }
-Get-Content app\Models\Conversation.php};
+};
