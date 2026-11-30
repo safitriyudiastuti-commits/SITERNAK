@@ -58,22 +58,29 @@
                     <p class="mt-1 font-semibold text-slate-800">
                         {{ $item->nomor_order }}
                     </p>
+                    @if ($item->store)
+                        <p class="mt-0.5 text-xs text-slate-500">{{ $item->store->name }}</p>
+                    @endif
                 </div>
 
                 @php
                     $statusStyle = [
                         'menunggu_konfirmasi' => 'bg-amber-50 text-amber-700',
+                        'dikonfirmasi' => 'bg-emerald-50 text-emerald-700',
                         'diproses' => 'bg-blue-50 text-blue-700',
                         'dikirim' => 'bg-indigo-50 text-indigo-700',
                         'selesai' => 'bg-green-50 text-green-700',
+                        'ditolak' => 'bg-red-50 text-red-700',
                         'dibatalkan' => 'bg-red-50 text-red-700',
                     ];
 
                     $statusLabel = [
                         'menunggu_konfirmasi' => 'Menunggu Konfirmasi',
+                        'dikonfirmasi' => 'Dikonfirmasi',
                         'diproses' => 'Diproses',
                         'dikirim' => 'Dikirim',
                         'selesai' => 'Selesai',
+                        'ditolak' => 'Ditolak',
                         'dibatalkan' => 'Dibatalkan',
                     ];
                 @endphp
@@ -85,16 +92,35 @@
             </div>
 
             <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h2 class="font-semibold text-slate-800">
-                        {{ $item->nama_item }}
-                    </h2>
+                <div class="min-w-0">
+                    @if ($item->items->isNotEmpty())
+                        {{-- Pesanan berisi satu atau beberapa barang --}}
+                        <ul class="space-y-1.5">
+                            @foreach ($item->items->take(3) as $b)
+                                <li class="text-sm">
+                                    <span class="font-semibold text-slate-800">{{ $b->nama_item }}</span>
+                                    <span class="text-slate-500">
+                                        · {{ rtrim(rtrim(number_format((float) $b->jumlah, 2, ',', '.'), '0'), ',') }} {{ $b->satuan ?? 'ekor' }}
+                                        × Rp{{ number_format((float) $b->harga_satuan, 0, ',', '.') }}
+                                    </span>
+                                </li>
+                            @endforeach
+                        </ul>
+                        @if ($item->items->count() > 3)
+                            <p class="mt-1.5 text-xs font-medium text-slate-500">+ {{ $item->items->count() - 3 }} barang lainnya</p>
+                        @endif
+                    @else
+                        {{-- Pesanan lama (satu barang, tanpa rincian) --}}
+                        <h2 class="font-semibold text-slate-800">
+                            {{ $item->nama_item }}
+                        </h2>
 
-                    <p class="mt-1 text-sm text-slate-500">
-                        {{ number_format((float) $item->jumlah, 2, ',', '.') }}
-                        {{ $item->satuan ?? 'ekor' }}
-                        × Rp{{ number_format((float) $item->harga_satuan, 0, ',', '.') }}
-                    </p>
+                        <p class="mt-1 text-sm text-slate-500">
+                            {{ number_format((float) $item->jumlah, 2, ',', '.') }}
+                            {{ $item->satuan ?? 'ekor' }}
+                            × Rp{{ number_format((float) $item->harga_satuan, 0, ',', '.') }}
+                        </p>
+                    @endif
 
                     <p class="mt-2 text-sm text-slate-500">
                         {{ $item->created_at?->format('d M Y, H:i') }}

@@ -60,17 +60,24 @@
     <section class="grid gap-5 lg:grid-cols-2">
         <div class="rounded-xl border border-gray-200 bg-white p-5">
             <h2 class="text-base font-bold text-gray-900">Informasi barang</h2>
-            <dl class="mt-4 space-y-3 text-sm">
-                <div><dt class="text-xs text-gray-500">Item</dt><dd class="mt-1 font-medium text-gray-900">{{ $order->nama_item }}</dd></div>
-                @if ($order->livestockProduct?->commodityType)
-                    <div><dt class="text-xs text-gray-500">Jenis produk</dt><dd class="mt-1 text-gray-800">{{ $order->livestockProduct->commodityType->name }}</dd></div>
-                @elseif ($order->livestock)
-                    <div><dt class="text-xs text-gray-500">Data ternak</dt><dd class="mt-1 text-gray-800">{{ $order->livestock->nama_kode ?: $order->livestock->commodityType?->name }}</dd></div>
-                @endif
-                <div><dt class="text-xs text-gray-500">Jumlah</dt><dd class="mt-1 text-gray-800">{{ number_format((float) $order->jumlah, 2, ',', '.') }} {{ $order->satuan }}</dd></div>
-                <div><dt class="text-xs text-gray-500">Harga satuan</dt><dd class="mt-1 text-gray-800">Rp{{ number_format((float) $order->harga_satuan, 0, ',', '.') }}</dd></div>
-                <div><dt class="text-xs text-gray-500">Total</dt><dd class="mt-1 text-lg font-bold text-gray-900">Rp{{ number_format((float) $order->total_harga, 0, ',', '.') }}</dd></div>
-            </dl>
+
+            @if ($order->items->isNotEmpty())
+                {{-- Pesanan berisi satu atau beberapa barang dari toko ini --}}
+                <x-rincian-pesanan :order="$order" />
+            @else
+                {{-- Pesanan lama (satu barang, tanpa rincian) --}}
+                <dl class="mt-4 space-y-3 text-sm">
+                    <div><dt class="text-xs text-gray-500">Item</dt><dd class="mt-1 font-medium text-gray-900">{{ $order->nama_item }}</dd></div>
+                    @if ($order->livestockProduct?->commodityType)
+                        <div><dt class="text-xs text-gray-500">Jenis produk</dt><dd class="mt-1 text-gray-800">{{ $order->livestockProduct->commodityType->name }}</dd></div>
+                    @elseif ($order->livestock)
+                        <div><dt class="text-xs text-gray-500">Data ternak</dt><dd class="mt-1 text-gray-800">{{ $order->livestock->nama_kode ?: $order->livestock->commodityType?->name }}</dd></div>
+                    @endif
+                    <div><dt class="text-xs text-gray-500">Jumlah</dt><dd class="mt-1 text-gray-800">{{ number_format((float) $order->jumlah, 2, ',', '.') }} {{ $order->satuan }}</dd></div>
+                    <div><dt class="text-xs text-gray-500">Harga satuan</dt><dd class="mt-1 text-gray-800">Rp{{ number_format((float) $order->harga_satuan, 0, ',', '.') }}</dd></div>
+                    <div><dt class="text-xs text-gray-500">Total</dt><dd class="mt-1 text-lg font-bold text-gray-900">Rp{{ number_format((float) $order->total_harga, 0, ',', '.') }}</dd></div>
+                </dl>
+            @endif
         </div>
 
         <div class="space-y-5">
@@ -119,6 +126,50 @@
         </section>
     @endif
 
+    @if ($order->status === 'dikonfirmasi' && $order->status_bayar === 'belum' && $order->metode_bayar === 'cod')
+        <section class="rounded-xl border border-gray-200 bg-white p-5">
+            <h2 class="text-base font-bold text-gray-900">Konfirmasi pembayaran COD</h2>
+            <p class="mt-1 text-sm text-gray-500">Konfirmasikan setelah pembayaran diterima dari pembeli.</p>
+            <button type="button" data-open-cod-confirm="cod-payment-dialog"
+                    class="mt-4 rounded-lg bg-[#2d5a27] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#234a1f]">
+                Tandai Sudah Dibayar (COD)
+            </button>
+        </section>
+
+        <dialog id="cod-payment-dialog" class="m-auto w-[min(28rem,calc(100%-2rem))] rounded-2xl p-0 shadow-xl backdrop:bg-black/40">
+            <form method="POST" action="{{ route('seller.pesanan.konfirmasi-cod', $order->id) }}" class="p-5">
+                @csrf
+                <h2 class="text-base font-bold text-gray-900">Konfirmasi pembayaran COD?</h2>
+                <p class="mt-2 text-sm text-gray-600">Status pembayaran pesanan #{{ $order->nomor_order }} akan ditandai sah.</p>
+                <div class="mt-5 flex justify-end gap-2">
+                    <button type="button" data-close-cod-confirm="cod-payment-dialog" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Batal</button>
+                    <button type="submit" class="rounded-lg bg-[#2d5a27] px-4 py-2 text-sm font-semibold text-white hover:bg-[#234a1f]">Konfirmasi pembayaran</button>
+                </div>
+            </form>
+        </dialog>
+    @endif
+
+    @if ($order->status === 'dikonfirmasi' && $order->status_bayar === 'sah')
+        <section class="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+            <h2 class="text-base font-bold text-emerald-900">Pembayaran telah sah</h2>
+            <button type="button" data-open-shipment-confirm="shipment-preparation-dialog" class="mt-4 rounded-lg bg-[#2d5a27] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#234a1f]">
+                Siapkan pengiriman
+            </button>
+        </section>
+
+        <dialog id="shipment-preparation-dialog" class="m-auto w-[min(28rem,calc(100%-2rem))] rounded-2xl p-0 shadow-xl backdrop:bg-black/40">
+            <form method="POST" action="{{ route('seller.pesanan.siapkan-pengiriman', $order->id) }}" class="p-5">
+                @csrf
+                <h2 class="text-base font-bold text-gray-900">Siapkan pesanan untuk dikirim?</h2>
+                <p class="mt-2 text-sm text-gray-600">Status pesanan #{{ $order->nomor_order }} akan berubah menjadi Diproses. Pembeli akan menerima pemberitahuan.</p>
+                <div class="mt-5 flex justify-end gap-2">
+                    <button type="button" data-close-shipment-confirm="shipment-preparation-dialog" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Batal</button>
+                    <button type="submit" class="rounded-lg bg-[#2d5a27] px-4 py-2 text-sm font-semibold text-white hover:bg-[#234a1f]">Ya, siapkan pengiriman</button>
+                </div>
+            </form>
+        </dialog>
+    @endif
+
     <section class="rounded-xl border border-gray-200 bg-white p-5">
         <h2 class="text-base font-bold text-gray-900">Riwayat status</h2>
         @forelse ($order->statusHistories as $history)
@@ -139,4 +190,20 @@
         @endforelse
     </section>
 </div>
+<script>
+    (() => {
+        document.querySelectorAll('[data-open-cod-confirm]').forEach((button) => {
+            button.addEventListener('click', () => document.getElementById(button.dataset.openCodConfirm)?.showModal());
+        });
+        document.querySelectorAll('[data-close-cod-confirm]').forEach((button) => {
+            button.addEventListener('click', () => document.getElementById(button.dataset.closeCodConfirm)?.close());
+        });
+        document.querySelectorAll('[data-open-shipment-confirm]').forEach((button) => {
+            button.addEventListener('click', () => document.getElementById(button.dataset.openShipmentConfirm)?.showModal());
+        });
+        document.querySelectorAll('[data-close-shipment-confirm]').forEach((button) => {
+            button.addEventListener('click', () => document.getElementById(button.dataset.closeShipmentConfirm)?.close());
+        });
+    })();
+</script>
 @endsection

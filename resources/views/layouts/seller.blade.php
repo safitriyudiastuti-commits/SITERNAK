@@ -94,7 +94,7 @@
                 ['label' => 'Ternak Hidup', 'href' => route('seller.ternak.index'), 'icon' => 'M4 7h16M4 12h16M4 17h16M7 4v16'],
                 ['label' => 'Hasil Ternak', 'href' => route('seller.hasil-ternak.index'), 'route' => 'seller.hasil-ternak.*', 'icon' => 'M12 3v18M5 8c0 3 3 4 7 4s7-1 7-4M5 16c0-3 3-4 7-4s7 1 7 4'],
                 ['label' => 'Pesanan Masuk', 'href' => route('seller.pesanan.index'), 'route' => 'seller.pesanan.*', 'icon' => 'M4 5h16v14H4zM8 9h8M8 13h5'],
-                ['label' => 'Pesanan', 'href' => '#', 'icon' => 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5'],
+                ['label' => 'Chat dengan Pembeli', 'href' => route('seller.chat.index'), 'route' => 'seller.chat.*', 'icon' => 'M4 5h16v12H9l-5 4zM8 9h8M8 13h5'],
             ],
         ],
         [
@@ -121,13 +121,28 @@
                 ['label' => 'Verifikasi Toko', 'href' => route('seller.toko.verifikasi'), 'icon' => 'M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6zM9 12l2 2 4-4'],
             ],
         ],
+       [
+    'title' => 'AKUN',
+    'items' => [
         [
-            'title' => 'AKUN',
-            'items' => [
-                ['label' => 'Kembali ke Pembeli', 'href' => '#', 'icon' => 'M10 5 3 12l7 7M3 12h18'],
-                ['label' => 'Keluar', 'href' => route('logout'), 'icon' => 'M10 5H5v14h5M14 8l4 4-4 4M8 12h10', 'logout' => true],
-            ],
+            'label' => 'Profil Saya',
+            'href' => route('profil.show'),
+            'route' => 'profil.*',
+            'icon' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0',
         ],
+        [
+            'label' => 'Kembali ke Pembeli',
+            'href' => '#',
+            'icon' => 'M10 5 3 12l7 7M3 12h18',
+        ],
+        [
+            'label' => 'Keluar',
+            'href' => route('logout'),
+            'icon' => 'M10 5H5v14h5M14 8l4 4-4 4M8 12h10',
+            'logout' => true,
+        ],
+    ],
+],
     ];
 @endphp
 <div class="seller-layout md:flex">

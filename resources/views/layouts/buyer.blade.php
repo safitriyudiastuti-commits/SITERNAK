@@ -64,8 +64,7 @@
         ['Beranda', 'home', $ke('buyer.beranda'), request()->routeIs('buyer.beranda', 'buyer.cara-memesan')],
         ['Katalog Ternak', 'grid', $ke('buyer.katalog.index'), request()->routeIs('buyer.katalog.*', 'buyer.pemesanan.*')],
         ['Pesanan Saya', 'box', $ke('buyer.pesanan.index'), request()->routeIs('buyer.pesanan.*', 'buyer.pembayaran.*', 'buyer.ulasan.*')],
-        ['Pesan', 'chat', $ke('buyer.pesan.index'), request()->routeIs('buyer.pesan.*')],
-    ];
+       ['Pesan', 'chat', $ke('buyer.chat.index'), request()->routeIs('buyer.chat.*')],];
 
     $itemAktif = 'bg-[#E9F1E6] font-semibold text-[#2E5B2A]';
     $itemBiasa = 'font-medium text-[#4B5245] hover:bg-[#F1F3EE]';
@@ -83,7 +82,13 @@
         <span class="text-[1.0625rem] font-extrabold text-[#1F421C]">SITERNAK</span>
     </a>
 
-    <form method="GET" action="{{ $ke('buyer.katalog.index') }}" class="relative w-[35rem]">
+    <form
+        method="GET"
+        action="{{ request()->routeIs('buyer.toko.show')
+            ? route('buyer.toko.show', ['store' => request()->route('store')])
+            : $ke('buyer.katalog.index') }}"
+        class="relative w-[35rem]">
+
         <x-ikon nama="search" class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#3F372E]" />
 
         <input

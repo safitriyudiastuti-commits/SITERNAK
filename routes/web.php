@@ -5,6 +5,8 @@ use App\Http\Controllers\Buyer\KatalogController;
 use App\Http\Controllers\Buyer\PemesananController;
 use App\Http\Controllers\Buyer\UlasanController;
 use App\Http\Controllers\Buyer\PembayaranController;
+use App\Http\Controllers\Buyer\ChatController;
+use App\Http\Controllers\ProfileController;
 
 // Halaman depan.
 Route::get('/', function () {
@@ -19,6 +21,22 @@ require __DIR__ . '/auth.php';
 // Admin dan seller.
 require __DIR__ . '/admin.php';
 require __DIR__ . '/seller.php';
+
+// Profil Saya: digunakan oleh pembeli dan peternak.
+Route::middleware('auth')
+    ->prefix('profil')
+    ->name('profil.')
+    ->controller(ProfileController::class)
+    ->group(function () {
+        Route::get('/', 'show')
+            ->name('show');
+
+        Route::put('/', 'update')
+            ->name('update');
+
+        Route::put('/password', 'updatePassword')
+            ->name('password.update');
+    });
 
 // Beranda dan keranjang.
 // File dimuat hanya jika sudah tersedia.
@@ -54,7 +72,7 @@ Route::middleware('auth')
             ->name('store');
     });
 
-    // Buyer: pesanan saya dan pelacakan pesanan.
+// Buyer: pesanan saya dan pelacakan pesanan.
 Route::middleware('auth')
     ->prefix('pesanan')
     ->name('buyer.pesanan.')
@@ -67,17 +85,53 @@ Route::middleware('auth')
             ->whereNumber('id')
             ->name('show');
 
+        Route::post('/{id}/batalkan', 'batalkan')
+            ->whereNumber('id')
+            ->name('batalkan');
+
         Route::post('/{id}/konfirmasi-diterima', 'konfirmasiDiterima')
             ->whereNumber('id')
             ->name('konfirmasi');
     });
 
+// Buyer: memberikan ulasan.
 Route::middleware('auth')
     ->post('/pesanan/{order}/ulasan', [UlasanController::class, 'store'])
     ->whereNumber('order')
     ->name('buyer.ulasan.store');
 
+// Buyer: mengunggah bukti pembayaran.
 Route::middleware('auth')
     ->post('/pesanan/{order}/unggah-bukti', [PembayaranController::class, 'unggahBukti'])
     ->whereNumber('order')
     ->name('buyer.pembayaran.unggah-bukti');
+
+// Buyer: chat dengan penjual.
+Route::middleware('auth')
+    ->prefix('chat')
+    ->name('buyer.chat.')
+    ->controller(ChatController::class)
+    ->group(function () {
+        Route::get('/', 'index')
+            ->name('index');
+
+        // Memperbarui daftar percakapan secara otomatis.
+        Route::get('/updates', 'updates')
+            ->name('updates');
+
+        Route::get('/toko/{store}', 'open')
+            ->whereNumber('store')
+            ->name('open');
+
+        Route::get('/{conversation}/messages', 'messages')
+            ->whereNumber('conversation')
+            ->name('messages');
+
+        Route::get('/{conversation}', 'show')
+            ->whereNumber('conversation')
+            ->name('show');
+
+        Route::post('/{conversation}', 'send')
+            ->whereNumber('conversation')
+            ->name('send');
+    });

@@ -61,7 +61,13 @@ class Order extends Model
         return $this->belongsTo(LivestockProduct::class);
     }
 
-       public function review(): HasOne
+    /** Rincian barang dalam pesanan ini (satu pesanan boleh berisi beberapa barang dari satu toko). */
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class)->orderBy('id');
+    }
+
+    public function review(): HasOne
     {
         return $this->hasOne(Review::class);
     }

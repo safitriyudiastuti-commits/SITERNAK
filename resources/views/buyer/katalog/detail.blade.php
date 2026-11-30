@@ -20,7 +20,16 @@
     $prestasi = $d['prestasi'] ?? [];
     $berprestasi = $r->berprestasi || count($prestasi) > 0;
     $ras = $d['ras'] ?? \Illuminate\Support\Str::words($r->nama, 2, '');
-    $jumlahFoto = max(1, count($d['galeri'] ?? []));
+    $fotoGaleri = collect($d['galeri'] ?? [])
+        ->filter()
+        ->map(fn ($foto) => asset('storage/' . ltrim($foto, '/')))
+        ->values();
+
+    if ($fotoGaleri->isEmpty() && $r->foto) {
+        $fotoGaleri->push(asset('storage/' . ltrim($r->foto, '/')));
+    }
+
+    $jumlahFoto = max(1, $fotoGaleri->count());
 
     $tgl = fn ($t) => $t
         ? \Illuminate\Support\Carbon::parse($t)->translatedFormat('d F Y')
@@ -67,9 +76,17 @@
             : null,
     ]);
 
-$urlPesan = $ke('buyer.pemesanan.create', [    'tipe' => $r->tipe,
-    'item' => $r->id,
+    $urlPesan = $ke('buyer.pemesanan.create', [
+        'tipe' => $r->tipe,
+        'item' => $r->id,
     ]);
+
+   // URL untuk membuka percakapan dengan pemilik toko.
+$storeIdChat = $r->penjual_id ?? $r->store_id ?? null;
+
+$urlChat = !empty($storeIdChat) && Route::has('buyer.chat.open')
+    ? route('buyer.chat.open', $storeIdChat)
+    : '#';
 
     $pill = 'inline-flex h-6 items-center rounded-full px-2 text-[0.71875rem] font-semibold';
 @endphp
@@ -110,9 +127,10 @@ $urlPesan = $ke('buyer.pemesanan.create', [    'tipe' => $r->tipe,
 
         {{-- Foto utama --}}
         <div class="relative">
-            @if ($r->foto)
+            @if ($fotoGaleri->isNotEmpty())
                 <img
-                    src="{{ asset('storage/' . $r->foto) }}"
+                    id="foto-utama"
+                    src="{{ $fotoGaleri->first() }}"
                     alt="{{ $r->nama }}"
                     class="h-[27.5rem] w-full rounded-2xl object-cover"
                 >
@@ -127,36 +145,38 @@ $urlPesan = $ke('buyer.pemesanan.create', [    'tipe' => $r->tipe,
 
             <div class="absolute left-3.5 top-3.5 flex gap-1.5">
                 @foreach ($lencana as [$teks, $warna])
-                    <span class="{{ $pill }} {{ $warna }}">
-                        {{ $teks }}
-                    </span>
+                    <span class="{{ $pill }} {{ $warna }}">{{ $teks }}</span>
                 @endforeach
             </div>
 
-            <span class="absolute right-3.5 top-3.5 flex h-6 w-[3.25rem] items-center justify-center rounded-full bg-[#1C2118] text-[0.71875rem] font-semibold text-white">
-                1 / {{ $jumlahFoto }}
-            </span>
+            @if ($fotoGaleri->isNotEmpty())
+                <span
+                    id="nomor-foto"
+                    class="absolute right-3.5 top-3.5 flex h-6 items-center justify-center rounded-full bg-[#1C2118] px-3 text-[0.71875rem] font-semibold text-white"
+                >1 / {{ $fotoGaleri->count() }}</span>
+            @endif
         </div>
 
-        {{-- Foto kecil + video --}}
-        <div class="mt-4 grid grid-cols-4 gap-3">
-            @foreach ([0, 1, 2] as $i)
-                <x-ilustrasi
-                    :r="$r"
-                    class="h-[5.75rem] rounded-xl {{ $i === 0 ? 'ring-[2.5px] ring-inset ring-[#2E5B2A]' : '' }}"
-                    ikon="h-10 w-10"
-                    :sw="1.3"
-                />
-            @endforeach
-
-            <div class="flex h-[5.75rem] items-center justify-center rounded-xl bg-[#1C2118]/45">
-                <span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#1F421C]">
-                    <svg viewBox="0 0 24 24" class="h-[0.875rem] w-[0.875rem]" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-                        <path d="M8 5l11 7-11 7z"/>
-                    </svg>
-                </span>
+        {{-- Thumbnail mengikuti jumlah foto produk --}}
+        @if ($fotoGaleri->isNotEmpty())
+            <div class="mt-4 flex gap-3 overflow-x-auto">
+                @foreach ($fotoGaleri as $index => $foto)
+                    <button
+                        type="button"
+                        data-foto="{{ $foto }}"
+                        data-nomor="{{ $index + 1 }}"
+                        class="thumbnail-foto h-[5.75rem] w-[5.75rem] shrink-0 overflow-hidden rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2E5B2A] {{ $index === 0 ? 'ring-[2.5px] ring-inset ring-[#2E5B2A]' : '' }}"
+                        aria-label="Tampilkan foto {{ $index + 1 }}"
+                    >
+                        <img
+                            src="{{ $foto }}"
+                            alt="Foto {{ $index + 1 }} {{ $r->nama }}"
+                            class="h-full w-full object-cover"
+                        >
+                    </button>
+                @endforeach
             </div>
-        </div>
+        @endif
 
         {{-- Deskripsi --}}
         <section class="mt-6 rounded-[0.875rem] border border-[#E4E4DC] bg-white p-5">
@@ -204,7 +224,8 @@ $urlPesan = $ke('buyer.pemesanan.create', [    'tipe' => $r->tipe,
         </p>
 
         {{-- Peternak --}}
-        <div class="mt-3 flex h-[4.75rem] items-center rounded-[0.875rem] border border-[#E4E4DC] bg-white px-4">
+        <a href="{{ route('buyer.toko.show', $r->penjual_id) }}"
+                class="mt-3 flex h-[4.75rem] items-center rounded-[0.875rem] border border-[#E4E4DC] bg-white px-4 transition hover:border-[#2E5B2A] focus:outline-none focus:ring-2 focus:ring-[#2E5B2A]">
             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#D5E4CF] text-[1.045rem] font-bold text-[#2E5B2A]">
                 {{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($r->penjual, 0, 2)) }}
             </span>
@@ -224,7 +245,7 @@ $urlPesan = $ke('buyer.pemesanan.create', [    'tipe' => $r->tipe,
                 <x-ikon nama="shield" class="h-[0.6875rem] w-[0.6875rem]" sw="2.4" />
                 Terverifikasi
             </span>
-        </div>
+        </a>
 
         {{-- Data fisik / informasi --}}
         <section class="mt-4 min-h-[12.375rem] rounded-[0.875rem] border border-[#E4E4DC] bg-white p-5">
@@ -247,7 +268,7 @@ $urlPesan = $ke('buyer.pemesanan.create', [    'tipe' => $r->tipe,
             </dl>
         </section>
 
-        {{-- Harga + tombol pesan --}}
+        {{-- Harga + tombol pesan dan chat --}}
         <section class="mt-4 rounded-[0.875rem] border border-[#D5E4CF] bg-[#E9F1E6] px-5 pb-5 pt-[1.15rem]">
             <div class="flex items-baseline justify-between">
                 <span class="text-[0.78125rem] text-[#6B7265]">
@@ -259,12 +280,36 @@ $urlPesan = $ke('buyer.pemesanan.create', [    'tipe' => $r->tipe,
                 </span>
             </div>
 
+            {{-- Tombol pesan --}}
             <a
                 href="{{ $urlPesan }}"
                 class="mt-3 flex h-[3.125rem] items-center justify-center rounded-[0.625rem] bg-[#2E5B2A] text-[0.9375rem] font-semibold text-white hover:bg-[#1F421C]"
             >
                 Pesan Sekarang
             </a>
+
+            {{-- Tombol chat dengan penjual --}}
+            @if ($urlChat !== '#')
+                <a
+                    href="{{ $urlChat }}"
+                    class="mt-2 flex h-[3.125rem] items-center justify-center gap-2 rounded-[0.625rem] border border-[#2E5B2A] bg-white text-[0.9375rem] font-semibold text-[#2E5B2A] transition hover:bg-[#F1F6EE]"
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        class="h-5 w-5"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.9L3 21l1.9-5.5a8.4 8.4 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8v.5Z"/>
+                        <path d="M8 10h8M8 14h5"/>
+                    </svg>
+
+                    Chat dengan Penjual
+                </a>
+            @endif
 
             @if (! $individual && Route::has('buyer.keranjang.tambah'))
                 <form method="POST" action="{{ route('buyer.keranjang.tambah') }}" class="mt-2">
@@ -449,5 +494,32 @@ $urlPesan = $ke('buyer.pemesanan.create', [    'tipe' => $r->tipe,
         </section>
     </div>
 @endif
+
+@push('scripts')
+<script>
+    document.querySelectorAll('.thumbnail-foto').forEach(function (thumbnail) {
+        thumbnail.addEventListener('click', function () {
+            const fotoUtama = document.getElementById('foto-utama');
+            const nomorFoto = document.getElementById('nomor-foto');
+
+            if (!fotoUtama) return;
+
+            fotoUtama.src = thumbnail.dataset.foto;
+
+            if (nomorFoto) {
+                nomorFoto.textContent =
+                    thumbnail.dataset.nomor + ' / ' +
+                    document.querySelectorAll('.thumbnail-foto').length;
+            }
+
+            document.querySelectorAll('.thumbnail-foto').forEach(function (item) {
+                item.classList.remove('ring-[2.5px]', 'ring-inset', 'ring-[#2E5B2A]');
+            });
+
+            thumbnail.classList.add('ring-[2.5px]', 'ring-inset', 'ring-[#2E5B2A]');
+        });
+    });
+</script>
+@endpush
 
 @endsection

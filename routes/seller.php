@@ -11,6 +11,7 @@ use App\Http\Controllers\Seller\StoreApplicationController;
 use App\Http\Controllers\Seller\StoreProfileController;
 use App\Http\Controllers\Seller\StoreVerificationController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Seller\ChatController;
 
 Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () {
 
@@ -31,6 +32,8 @@ Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () 
         Route::get('pesanan/{order}', [OrderController::class, 'show'])->whereNumber('order')->name('pesanan.show');
         Route::post('pesanan/{order}/confirm', [OrderController::class, 'confirm'])->whereNumber('order')->name('pesanan.confirm');
         Route::post('pesanan/{order}/reject', [OrderController::class, 'reject'])->whereNumber('order')->name('pesanan.reject');
+        Route::post('pesanan/{order}/konfirmasi-cod', [OrderController::class, 'confirmCod'])->whereNumber('order')->name('pesanan.konfirmasi-cod');
+        Route::post('pesanan/{order}/siapkan-pengiriman', [OrderController::class, 'prepareShipment'])->whereNumber('order')->name('pesanan.siapkan-pengiriman');
 
         Route::get('hasil-ternak', [LivestockProductController::class, 'index'])->name('hasil-ternak.index');
         Route::get('hasil-ternak/create', [LivestockProductController::class, 'create'])->name('hasil-ternak.create');
@@ -60,5 +63,25 @@ Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () 
         Route::get('toko/verifikasi/dokumen/{document}', [StoreVerificationController::class, 'document'])
             ->name('toko.verifikasi.dokumen');
 
+        // Fitur chat dengan pembeli.
+        Route::get('chat', [ChatController::class, 'index'])
+            ->name('chat.index');
+
+        // Memperbarui daftar percakapan secara otomatis.
+        Route::get('chat/updates', [ChatController::class, 'updates'])
+            ->name('chat.updates');
+
+        // Mengambil pesan terbaru secara otomatis.
+        Route::get('chat/{conversation}/messages', [ChatController::class, 'messages'])
+            ->whereNumber('conversation')
+            ->name('chat.messages');
+
+        Route::get('chat/{conversation}', [ChatController::class, 'show'])
+            ->whereNumber('conversation')
+            ->name('chat.show');
+
+        Route::post('chat/{conversation}', [ChatController::class, 'send'])
+            ->whereNumber('conversation')
+            ->name('chat.send');
     });
 });
