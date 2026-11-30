@@ -5,6 +5,7 @@ use App\Http\Controllers\Buyer\KatalogController;
 use App\Http\Controllers\Buyer\PemesananController;
 use App\Http\Controllers\Buyer\UlasanController;
 use App\Http\Controllers\Buyer\ChatController;
+use App\Http\Controllers\ProfileController;
 
 // Halaman depan.
 Route::get('/', function () {
@@ -19,6 +20,21 @@ require __DIR__ . '/auth.php';
 // Admin dan seller.
 require __DIR__ . '/admin.php';
 require __DIR__ . '/seller.php';
+// Profil Saya: digunakan oleh pembeli dan peternak.
+Route::middleware('auth')
+    ->prefix('profil')
+    ->name('profil.')
+    ->controller(ProfileController::class)
+    ->group(function () {
+        Route::get('/', 'show')
+            ->name('show');
+
+        Route::put('/', 'update')
+            ->name('update');
+
+        Route::put('/password', 'updatePassword')
+            ->name('password.update');
+    });
 
 // Beranda dan keranjang.
 // File dimuat hanya jika sudah tersedia.
