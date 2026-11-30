@@ -5,6 +5,17 @@
 @section('content')
 <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
 
+    @if (session('success'))
+        <div role="status" class="mb-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+            {{ session('success') }}
+        </div>
+    @endif
+
+    @if ($errors->has('pesanan'))
+        <div role="alert" class="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            {{ $errors->first('pesanan') }}
+        </div>
+    @endif
     <a href="{{ route('buyer.pesanan.index') }}"
        class="mb-6 inline-flex text-sm font-medium text-slate-500 hover:text-slate-800">
         ← Kembali ke Pesanan Saya
@@ -48,6 +59,55 @@
             {{ $statusSaatIni }}
         </h2>
     </div>
+
+
+    @php
+        $statusBayarSaatIni = strtolower((string) $pesanan->status_bayar);
+        $belumDibayar = in_array($statusBayarSaatIni, ['', 'belum_dibayar', 'belum'], true);
+    @endphp
+
+    @if ($pesanan->status === 'menunggu_konfirmasi' && $belumDibayar)
+        <div class="mb-6 rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
+            <h2 class="font-bold text-slate-800">Berubah pikiran?</h2>
+            <p class="mt-2 text-sm text-slate-600">
+                Batalkan pesanan ini sebelum peternak mengonfirmasinya. Semua barang dalam pesanan dari toko ini akan dibatalkan.
+            </p>
+            <button type="button"
+                    onclick="document.getElementById('dialog-batalkan-pesanan').showModal()"
+                    class="mt-4 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-100">
+                    Batalkan Pesanan
+            </button>
+
+            <dialog id="dialog-batalkan-pesanan"
+                    aria-labelledby="judul-dialog-batalkan-pesanan"
+                    class="fixed left-1/2 top-1/2 m-0 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-900/50">
+                <div class="p-6">
+                    <div class="flex items-start gap-4">
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-xl font-bold text-red-700" aria-hidden="true">!</div>
+                        <div>
+                            <h2 id="judul-dialog-batalkan-pesanan" class="text-lg font-bold">Batalkan pesanan?</h2>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">
+                                Semua barang dalam pesanan dari toko ini akan dibatalkan dan stoknya dikembalikan. Tindakan ini tidak dapat diurungkan.
+                            </p>
+                        </div>
+                    </div>
+
+                    <form action="{{ route('buyer.pesanan.batalkan', $pesanan->id) }}" method="POST" class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                        @csrf
+                        <button type="button"
+                                onclick="document.getElementById('dialog-batalkan-pesanan').close()"
+                                class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                            Kembali
+                        </button>
+                        <button type="submit"
+                                class="inline-flex min-h-11 items-center justify-center rounded-xl bg-red-600 px-4 text-sm font-semibold text-white transition hover:bg-red-700">
+                            Ya, Batalkan Pesanan
+                        </button>
+                    </form>
+                </div>
+            </dialog>
+        </div>
+    @endif
 
     {{-- Alasan Penolakan --}}
     @if ($pesanan->status === 'ditolak')
@@ -378,3 +438,4 @@
 
 </div>
 @endsection
+
