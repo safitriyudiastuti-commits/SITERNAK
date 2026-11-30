@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Buyer\KatalogController;
 use App\Http\Controllers\Buyer\PemesananController;
 use App\Http\Controllers\Buyer\UlasanController;
+use App\Http\Controllers\Buyer\PembayaranController;
 use App\Http\Controllers\Buyer\ChatController;
 use App\Http\Controllers\ProfileController;
 
@@ -20,6 +21,7 @@ require __DIR__ . '/auth.php';
 // Admin dan seller.
 require __DIR__ . '/admin.php';
 require __DIR__ . '/seller.php';
+
 // Profil Saya: digunakan oleh pembeli dan peternak.
 Route::middleware('auth')
     ->prefix('profil')
@@ -70,7 +72,7 @@ Route::middleware('auth')
             ->name('store');
     });
 
-    // Buyer: pesanan saya dan pelacakan pesanan.
+// Buyer: pesanan saya dan pelacakan pesanan.
 Route::middleware('auth')
     ->prefix('pesanan')
     ->name('buyer.pesanan.')
@@ -82,7 +84,7 @@ Route::middleware('auth')
         Route::get('/{id}', 'show')
             ->whereNumber('id')
             ->name('show');
-        
+
         Route::post('/{id}/batalkan', 'batalkan')
             ->whereNumber('id')
             ->name('batalkan');
@@ -92,12 +94,19 @@ Route::middleware('auth')
             ->name('konfirmasi');
     });
 
+// Buyer: memberikan ulasan.
 Route::middleware('auth')
     ->post('/pesanan/{order}/ulasan', [UlasanController::class, 'store'])
     ->whereNumber('order')
     ->name('buyer.ulasan.store');
 
-    // Buyer: chat dengan penjual.
+// Buyer: mengunggah bukti pembayaran.
+Route::middleware('auth')
+    ->post('/pesanan/{order}/unggah-bukti', [PembayaranController::class, 'unggahBukti'])
+    ->whereNumber('order')
+    ->name('buyer.pembayaran.unggah-bukti');
+
+// Buyer: chat dengan penjual.
 Route::middleware('auth')
     ->prefix('chat')
     ->name('buyer.chat.')

@@ -72,6 +72,11 @@ class Order extends Model
         return $this->hasOne(Review::class);
     }
 
+    public function payment(): HasOne
+    {
+        return $this->hasOne(Payment::class, 'order_id');
+    }
+
     public function statusHistories(): HasMany
     {
         return $this->hasMany(OrderStatusHistory::class)

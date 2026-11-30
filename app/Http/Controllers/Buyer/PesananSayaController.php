@@ -40,7 +40,9 @@ class PesananSayaController extends Controller
         return view('buyer.pesanan.index', compact('pesanan'));
     }
 
-    /** Menampilkan detail dan riwayat pesanan. */
+    /**
+     * Menampilkan detail dan riwayat pesanan.
+     */
     public function show($id)
     {
         $pesanan = Order::with([
@@ -48,8 +50,9 @@ class PesananSayaController extends Controller
             'items',
             'livestock',
             'livestockProduct',
-            'statusHistories.actor',
+            'payment',
             'review',
+            'statusHistories.actor',
         ])
             ->where('buyer_id', Auth::id())
             ->findOrFail($id);
