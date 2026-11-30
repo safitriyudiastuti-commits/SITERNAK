@@ -66,6 +66,10 @@ Route::middleware('auth')
         Route::get('/{id}', 'show')
             ->whereNumber('id')
             ->name('show');
+        
+        Route::post('/{id}/batalkan', 'batalkan')
+            ->whereNumber('id')
+            ->name('batalkan');
 
         Route::post('/{id}/konfirmasi-diterima', 'konfirmasiDiterima')
             ->whereNumber('id')
