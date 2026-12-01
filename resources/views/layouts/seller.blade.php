@@ -132,7 +132,7 @@
         ],
         [
             'label' => 'Kembali ke Pembeli',
-            'href' => '#',
+            'href' => route('buyer.beranda'),
             'icon' => 'M10 5 3 12l7 7M3 12h18',
         ],
         [
