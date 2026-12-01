@@ -8,7 +8,9 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Store;
 use App\Notifications\CodPaymentConfirmed;
+use App\Notifications\OrderCancelledBySeller;
 use App\Notifications\ShipmentPreparationStarted;
+use App\Services\OrderStockService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -177,13 +179,15 @@ class OrderController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($order);
 
-            abort_unless(
-                $order->metode_bayar === 'cod'
-                    && $order->status === 'dikonfirmasi'
-                    && $order->status_bayar === 'belum',
-                409,
-                'Pembayaran COD ini tidak dapat dikonfirmasi.'
-            );
+            if (
+                $order->metode_bayar !== 'cod'
+                || $order->status !== 'dikonfirmasi'
+                || $order->status_bayar !== 'belum'
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => 'Pembayaran COD ini tidak dapat dikonfirmasi.',
+                ]);
+            }
 
             $order->update(['status_bayar' => 'sah']);
 
@@ -241,6 +245,59 @@ class OrderController extends Controller
             ->with('success', 'Pesanan berhasil disiapkan untuk pengiriman.');
     }
 
+    public function cancel(Request $request, int $order): RedirectResponse
+    {
+        $data = $request->validate([
+            'alasan_pembatalan' => ['required', 'string', 'max:1000'],
+        ], [
+            'alasan_pembatalan.required' => 'Alasan pembatalan wajib diisi.',
+            'alasan_pembatalan.max' => 'Alasan pembatalan maksimal 1000 karakter.',
+        ]);
+
+        $store = $this->activeStore($request);
+
+        $orderId = DB::transaction(function () use ($request, $store, $order, $data): int {
+            $order = Order::query()
+                ->where('store_id', $store->id)
+                ->lockForUpdate()
+                ->findOrFail($order);
+
+            if (! in_array($order->status, ['dikonfirmasi', 'diproses'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Pesanan hanya dapat dibatalkan saat dikonfirmasi atau diproses.',
+                ]);
+            }
+
+            if (
+                $order->metode_bayar !== 'cod'
+                && in_array($order->status_bayar, ['menunggu_verifikasi', 'sah'], true)
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => 'Pembayaran sudah masuk. Hubungi admin untuk pembatalan dan pengembalian dana.',
+                ]);
+            }
+
+            app(OrderStockService::class)->restore($order);
+            $order->update(['status' => 'dibatalkan']);
+
+            OrderStatusHistory::create([
+                'order_id' => $order->id,
+                'actor_id' => $request->user()->id,
+                'status' => 'dibatalkan',
+                'keterangan' => 'Penjual membatalkan pesanan. Alasan: '.$data['alasan_pembatalan'].' Stok barang dikembalikan.',
+                'created_at' => now(),
+            ]);
+
+            $order->buyer->notify(new OrderCancelledBySeller($order, $data['alasan_pembatalan']));
+
+            return $order->id;
+        });
+
+        return redirect()
+            ->route('seller.pesanan.show', $orderId)
+            ->with('success', 'Pesanan berhasil dibatalkan.');
+    }
+
     private function transition(
         Request $request,
         int $orderId,
@@ -263,11 +320,11 @@ class OrderController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($orderId);
 
-            abort_unless(
-                $order->status === 'menunggu_konfirmasi',
-                409,
-                'Pesanan ini sudah tidak menunggu konfirmasi.'
-            );
+            if ($order->status !== 'menunggu_konfirmasi') {
+                throw ValidationException::withMessages([
+                    'status' => 'Pesanan ini sudah tidak menunggu konfirmasi.',
+                ]);
+            }
 
             $changes = ['status' => $status];
             if ($rejectionReason !== null) {
@@ -275,6 +332,10 @@ class OrderController extends Controller
             }
 
             $order->update($changes);
+
+            if ($status === 'ditolak') {
+                app(OrderStockService::class)->restore($order);
+            }
 
             OrderStatusHistory::create([
                 'order_id' => $order->id,
