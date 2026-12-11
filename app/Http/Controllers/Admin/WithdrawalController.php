@@ -8,8 +8,10 @@ use App\Notifications\WithdrawalStatusUpdated;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class WithdrawalController extends Controller
 {
@@ -40,7 +42,7 @@ class WithdrawalController extends Controller
             'catatan_admin.required' => 'Catatan atau alasan wajib diisi.',
         ]);
 
-        DB::transaction(function () use ($request, $withdrawal, $data): void {
+        $updatedWithdrawal = DB::transaction(function () use ($request, $withdrawal, $data): Withdrawal {
             $locked = Withdrawal::query()->lockForUpdate()->findOrFail($withdrawal->id);
             $allowed = match ($locked->status) {
                 'menunggu' => ['diproses', 'ditolak'],
@@ -58,9 +60,18 @@ class WithdrawalController extends Controller
                 'diproses_oleh' => $request->user()->id,
                 'diproses_at' => now(),
             ]);
+
+            return $locked;
         });
 
-        $withdrawal->refresh()->user->notify(new WithdrawalStatusUpdated($withdrawal));
+        try {
+            $updatedWithdrawal->user->notify(new WithdrawalStatusUpdated($updatedWithdrawal));
+        } catch (Throwable $exception) {
+            Log::error('Gagal mengirim notifikasi perubahan status penarikan.', [
+                'withdrawal_id' => $updatedWithdrawal->id,
+                'exception' => $exception->getMessage(),
+            ]);
+        }
 
         return redirect()->route('admin.penarikan.index', ['status' => $data['status']])->with('success', 'Status penarikan berhasil diperbarui.');
     }
