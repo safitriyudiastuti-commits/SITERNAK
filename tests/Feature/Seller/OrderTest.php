@@ -8,9 +8,13 @@ use App\Models\CommodityType;
 use App\Models\Livestock;
 use App\Models\LivestockProduct;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\Store;
 use App\Models\User;
+use App\Notifications\CodPaymentConfirmed;
+use App\Notifications\OrderCancelledBySeller;
+use App\Notifications\ShipmentPreparationStarted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -279,7 +283,7 @@ class OrderTest extends TestCase
             'status' => 'dikonfirmasi',
             'keterangan' => 'Pembayaran COD dikonfirmasi peternak',
         ]);
-        Notification::assertSentTo($order->buyer, \App\Notifications\CodPaymentConfirmed::class);
+        Notification::assertSentTo($order->buyer, CodPaymentConfirmed::class);
     }
 
     public function test_cod_payment_confirmation_rejects_invalid_order_state_and_other_store(): void
@@ -293,7 +297,11 @@ class OrderTest extends TestCase
         $otherStoreOrder = $this->createOrder($otherStore, 'dikonfirmasi', 'ORD-OTHER-COD', null, 'belum', 'cod');
 
         foreach ([$notCod, $notConfirmed, $alreadyPaid] as $order) {
-            $this->actingAs($seller)->post(route('seller.pesanan.konfirmasi-cod', $order))->assertStatus(409);
+            $this->actingAs($seller)
+                ->from(route('seller.pesanan.show', $order))
+                ->post(route('seller.pesanan.konfirmasi-cod', $order))
+                ->assertRedirect(route('seller.pesanan.show', $order))
+                ->assertSessionHasErrors('status');
         }
         $this->actingAs($seller)->post(route('seller.pesanan.konfirmasi-cod', $otherStoreOrder))->assertNotFound();
 
@@ -311,11 +319,15 @@ class OrderTest extends TestCase
         $order = $this->createOrder($store, 'dikonfirmasi', 'ORD-COD-ONCE', null, 'belum', 'cod');
 
         $this->actingAs($seller)->post(route('seller.pesanan.konfirmasi-cod', $order))->assertRedirect();
-        $this->actingAs($seller)->post(route('seller.pesanan.konfirmasi-cod', $order))->assertStatus(409);
+        $this->actingAs($seller)
+            ->from(route('seller.pesanan.show', $order))
+            ->post(route('seller.pesanan.konfirmasi-cod', $order))
+            ->assertRedirect(route('seller.pesanan.show', $order))
+            ->assertSessionHasErrors('status');
 
         $this->assertSame(1, OrderStatusHistory::query()->where('order_id', $order->id)->where('keterangan', 'Pembayaran COD dikonfirmasi peternak')->count());
-        Notification::assertSentTo($order->buyer, \App\Notifications\CodPaymentConfirmed::class);
-        Notification::assertSentToTimes($order->buyer, \App\Notifications\CodPaymentConfirmed::class, 1);
+        Notification::assertSentTo($order->buyer, CodPaymentConfirmed::class);
+        Notification::assertSentToTimes($order->buyer, CodPaymentConfirmed::class, 1);
     }
 
     public function test_cod_payment_confirmation_rolls_back_if_history_cannot_be_created(): void
@@ -369,7 +381,7 @@ class OrderTest extends TestCase
             'status' => 'diproses',
             'keterangan' => 'Peternak menyiapkan pesanan untuk dikirim.',
         ]);
-        Notification::assertSentTo($order->buyer, \App\Notifications\ShipmentPreparationStarted::class);
+        Notification::assertSentTo($order->buyer, ShipmentPreparationStarted::class);
     }
 
     public function test_shipment_preparation_rejects_invalid_order_state_and_other_store(): void
@@ -416,7 +428,7 @@ class OrderTest extends TestCase
             ->assertSessionHasErrors('status');
 
         $this->assertSame(1, OrderStatusHistory::query()->where('order_id', $order->id)->where('status', 'diproses')->where('keterangan', 'Peternak menyiapkan pesanan untuk dikirim.')->count());
-        Notification::assertSentToTimes($order->buyer, \App\Notifications\ShipmentPreparationStarted::class, 1);
+        Notification::assertSentToTimes($order->buyer, ShipmentPreparationStarted::class, 1);
     }
 
     public function test_shipment_preparation_rolls_back_if_history_cannot_be_created(): void
@@ -483,6 +495,166 @@ class OrderTest extends TestCase
         ]);
     }
 
+    public function test_reject_restores_product_batch_and_individual_inventory(): void
+    {
+        [$seller, $store] = $this->sellerWithStore();
+        $type = $this->livestockType();
+        $product = LivestockProduct::query()->create([
+            'store_id' => $store->id,
+            'commodity_type_id' => $type->id,
+            'stok' => 0.875,
+            'satuan' => 'kg',
+            'harga' => 50000,
+            'tanggal_produksi' => today()->subDay(),
+            'tanggal_kedaluwarsa' => today()->addDays(10),
+        ]);
+        $batch = Livestock::query()->create([
+            'store_id' => $store->id, 'commodity_type_id' => $type->id, 'mode' => 'batch',
+            'nama_kode' => 'Batch', 'harga' => 100000, 'satuan_jual' => 'ekor', 'stok' => 4, 'status' => 'aktif',
+        ]);
+        $individual = Livestock::query()->create([
+            'store_id' => $store->id, 'commodity_type_id' => $type->id, 'mode' => 'individual',
+            'nama_kode' => 'Individu', 'harga' => 100000, 'satuan_jual' => 'ekor', 'stok' => 0, 'status' => 'terjual',
+        ]);
+
+        $productOrder = $this->createOrder($store, 'menunggu_konfirmasi', 'ORD-RESTORE-PRODUCT');
+        $productOrder->update(['jumlah' => 1.25]);
+        OrderItem::query()->create([
+            'order_id' => $productOrder->id, 'livestock_product_id' => $product->id,
+            'nama_item' => 'Produk', 'tipe_item' => 'produk', 'jumlah' => 1.25, 'satuan' => 'kg',
+            'harga_satuan' => 50000, 'subtotal' => 62500,
+        ]);
+
+        $batchOrder = $this->createOrder($store, 'menunggu_konfirmasi', 'ORD-RESTORE-BATCH');
+        OrderItem::query()->create([
+            'order_id' => $batchOrder->id, 'livestock_id' => $batch->id,
+            'nama_item' => 'Batch', 'tipe_item' => 'batch', 'jumlah' => 2, 'satuan' => 'ekor',
+            'harga_satuan' => 100000, 'subtotal' => 200000,
+        ]);
+
+        $individualOrder = $this->createOrder($store, 'menunggu_konfirmasi', 'ORD-RESTORE-INDIVIDUAL');
+        OrderItem::query()->create([
+            'order_id' => $individualOrder->id, 'livestock_id' => $individual->id,
+            'nama_item' => 'Individu', 'tipe_item' => 'individual', 'jumlah' => 1, 'satuan' => 'ekor',
+            'harga_satuan' => 100000, 'subtotal' => 100000,
+        ]);
+
+        foreach ([$productOrder, $batchOrder, $individualOrder] as $order) {
+            $this->actingAs($seller)->post(route('seller.pesanan.reject', $order), ['alasan_penolakan' => 'Stok tidak tersedia.']);
+        }
+
+        $this->assertSame(2.125, (float) $product->fresh()->stok);
+        $this->assertSame(6, $batch->fresh()->stok);
+        $this->assertSame(1, $individual->fresh()->stok);
+        $this->assertSame('aktif', $individual->fresh()->status);
+    }
+
+    public function test_rejecting_twice_does_not_restore_stock_twice(): void
+    {
+        [$seller, $store] = $this->sellerWithStore();
+        $type = $this->livestockType();
+        $product = LivestockProduct::query()->create([
+            'store_id' => $store->id, 'commodity_type_id' => $type->id, 'stok' => 1,
+            'satuan' => 'kg', 'harga' => 50000, 'tanggal_produksi' => today()->subDay(),
+            'tanggal_kedaluwarsa' => today()->addDays(10),
+        ]);
+        $order = $this->createOrder($store, 'menunggu_konfirmasi', 'ORD-RESTORE-ONCE');
+        OrderItem::query()->create([
+            'order_id' => $order->id, 'livestock_product_id' => $product->id, 'nama_item' => 'Produk',
+            'tipe_item' => 'produk', 'jumlah' => 2, 'satuan' => 'kg', 'harga_satuan' => 50000, 'subtotal' => 100000,
+        ]);
+
+        $this->actingAs($seller)->post(route('seller.pesanan.reject', $order), ['alasan_penolakan' => 'Alasan'])->assertRedirect();
+        $this->actingAs($seller)
+            ->from(route('seller.pesanan.show', $order))
+            ->post(route('seller.pesanan.reject', $order), ['alasan_penolakan' => 'Alasan'])
+            ->assertRedirect(route('seller.pesanan.show', $order))
+            ->assertSessionHasErrors('status');
+
+        $this->assertSame(3.0, (float) $product->fresh()->stok);
+    }
+
+    public function test_reject_restores_stock_for_legacy_order_without_items(): void
+    {
+        [$seller, $store] = $this->sellerWithStore();
+        $type = $this->livestockType();
+        $product = LivestockProduct::query()->create([
+            'store_id' => $store->id, 'commodity_type_id' => $type->id, 'stok' => 1.5,
+            'satuan' => 'kg', 'harga' => 50000, 'tanggal_produksi' => today()->subDay(),
+            'tanggal_kedaluwarsa' => today()->addDays(10),
+        ]);
+        $order = $this->createOrder($store, 'menunggu_konfirmasi', 'ORD-LEGACY-RESTORE');
+        $order->update(['livestock_product_id' => $product->id, 'jumlah' => 0.75]);
+
+        $this->actingAs($seller)->post(route('seller.pesanan.reject', $order), ['alasan_penolakan' => 'Alasan'])->assertRedirect();
+
+        $this->assertSame(2.25, (float) $product->fresh()->stok);
+    }
+
+    public function test_seller_cancels_cod_order_restores_stock_records_history_and_notifies_buyer(): void
+    {
+        Notification::fake();
+        [$seller, $store] = $this->sellerWithStore();
+        $type = $this->livestockType();
+        $batch = Livestock::query()->create([
+            'store_id' => $store->id, 'commodity_type_id' => $type->id, 'mode' => 'batch',
+            'nama_kode' => 'Batch cancel', 'harga' => 100000, 'satuan_jual' => 'ekor', 'stok' => 2, 'status' => 'aktif',
+        ]);
+        $order = $this->createOrder($store, 'dikonfirmasi', 'ORD-CANCEL-COD', null, 'belum', 'cod');
+        OrderItem::query()->create([
+            'order_id' => $order->id, 'livestock_id' => $batch->id, 'nama_item' => 'Batch cancel',
+            'tipe_item' => 'batch', 'jumlah' => 1, 'satuan' => 'ekor', 'harga_satuan' => 100000, 'subtotal' => 100000,
+        ]);
+
+        $this->actingAs($seller)
+            ->post(route('seller.pesanan.cancel', $order), ['alasan_pembatalan' => 'Pembeli meminta batal.'])
+            ->assertRedirect(route('seller.pesanan.show', $order))
+            ->assertSessionHas('success');
+
+        $this->assertSame(3, $batch->fresh()->stok);
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'dibatalkan']);
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $order->id, 'actor_id' => $seller->id, 'status' => 'dibatalkan',
+            'keterangan' => 'Penjual membatalkan pesanan. Alasan: Pembeli meminta batal. Stok barang dikembalikan.',
+        ]);
+        Notification::assertSentTo($order->buyer, OrderCancelledBySeller::class);
+    }
+
+    public function test_seller_cannot_cancel_ineligible_or_paid_non_cod_orders(): void
+    {
+        [$seller, $store] = $this->sellerWithStore();
+        [, $otherStore] = $this->sellerWithStore();
+        $shipped = $this->createOrder($store, 'dikirim', 'ORD-CANCEL-SHIPPED');
+        $completed = $this->createOrder($store, 'selesai', 'ORD-CANCEL-COMPLETED');
+        $paid = $this->createOrder($store, 'dikonfirmasi', 'ORD-CANCEL-PAID', null, 'sah', 'qris');
+        $foreign = $this->createOrder($otherStore, 'dikonfirmasi', 'ORD-CANCEL-FOREIGN', null, 'belum', 'cod');
+
+        foreach ([$shipped, $completed, $paid] as $order) {
+            $this->actingAs($seller)
+                ->from(route('seller.pesanan.show', $order))
+                ->post(route('seller.pesanan.cancel', $order), ['alasan_pembatalan' => 'Alasan'])
+                ->assertRedirect(route('seller.pesanan.show', $order))
+                ->assertSessionHasErrors('status');
+        }
+        $this->actingAs($seller)
+            ->post(route('seller.pesanan.cancel', $foreign), ['alasan_pembatalan' => 'Alasan'])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('orders', ['id' => $paid->id, 'status' => 'dikonfirmasi']);
+    }
+
+    public function test_seller_cancel_requires_a_reason(): void
+    {
+        [$seller, $store] = $this->sellerWithStore();
+        $order = $this->createOrder($store, 'dikonfirmasi', 'ORD-CANCEL-REASON', null, 'belum', 'cod');
+
+        $this->actingAs($seller)
+            ->from(route('seller.pesanan.show', $order))
+            ->post(route('seller.pesanan.cancel', $order), ['alasan_pembatalan' => ''])
+            ->assertRedirect(route('seller.pesanan.show', $order))
+            ->assertSessionHasErrors('alasan_pembatalan');
+    }
+
     public function test_reject_validation_error_is_shown_in_the_list_dialog(): void
     {
         [$seller, $store] = $this->sellerWithStore();
@@ -507,12 +679,16 @@ class OrderTest extends TestCase
         $order = $this->createOrder($store, 'dikonfirmasi');
 
         $this->actingAs($seller)
+            ->from(route('seller.pesanan.show', $order))
             ->post(route('seller.pesanan.confirm', $order))
-            ->assertStatus(409);
+            ->assertRedirect(route('seller.pesanan.show', $order))
+            ->assertSessionHasErrors('status');
 
         $this->actingAs($seller)
+            ->from(route('seller.pesanan.show', $order))
             ->post(route('seller.pesanan.reject', $order), ['alasan_penolakan' => 'Tidak dapat dipenuhi'])
-            ->assertStatus(409);
+            ->assertRedirect(route('seller.pesanan.show', $order))
+            ->assertSessionHasErrors('status');
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,

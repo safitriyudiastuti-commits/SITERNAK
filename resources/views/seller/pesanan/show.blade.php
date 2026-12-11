@@ -34,6 +34,16 @@
         <p class="mt-1 text-sm text-gray-500">Dibuat {{ $order->created_at?->format('d M Y, H:i') }}</p>
     </header>
 
+    @if (session('success'))
+        <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>
+    @endif
+    @error('status')
+        <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>
+    @enderror
+    @error('alasan_pembatalan')
+        <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>
+    @enderror
+
     <section class="grid gap-4 sm:grid-cols-2">
         <div class="rounded-xl border border-gray-200 bg-white p-5">
             <p class="text-xs font-medium uppercase tracking-wide text-gray-500">Status Pesanan</p>
@@ -168,6 +178,26 @@
                 </div>
             </form>
         </dialog>
+    @endif
+
+    @if (in_array($order->status, ['dikonfirmasi', 'diproses'], true)
+        && ! ($order->metode_bayar !== 'cod' && in_array($order->status_bayar, ['menunggu_verifikasi', 'sah'], true)))
+        <section class="rounded-xl border border-red-200 bg-white p-5">
+            <h2 class="text-base font-bold text-gray-900">Batalkan Pesanan</h2>
+            <p class="mt-1 text-sm text-gray-500">Stok barang akan dikembalikan. Pembatalan hanya dapat dilakukan sekali.</p>
+            <form method="POST" action="{{ route('seller.pesanan.cancel', $order->id) }}" class="mt-4 w-full max-w-xl space-y-2">
+                @csrf
+                <label for="alasan_pembatalan" class="block text-sm font-medium text-gray-700">Alasan pembatalan <span class="text-red-600">*</span></label>
+                <textarea id="alasan_pembatalan" name="alasan_pembatalan" rows="3" maxlength="1000" required
+                          class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100">{{ old('alasan_pembatalan') }}</textarea>
+                @error('alasan_pembatalan')
+                    <p class="text-sm text-red-700">{{ $message }}</p>
+                @enderror
+                <button type="submit" class="rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50">
+                    Batalkan Pesanan
+                </button>
+            </form>
+        </section>
     @endif
 
     <section class="rounded-xl border border-gray-200 bg-white p-5">

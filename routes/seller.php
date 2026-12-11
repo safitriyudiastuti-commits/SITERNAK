@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Seller\ChatController;
 use App\Http\Controllers\Seller\ContestHistoryController;
 use App\Http\Controllers\Seller\DashboardController;
 use App\Http\Controllers\Seller\EarningController;
@@ -11,7 +12,6 @@ use App\Http\Controllers\Seller\StoreApplicationController;
 use App\Http\Controllers\Seller\StoreProfileController;
 use App\Http\Controllers\Seller\StoreVerificationController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Seller\ChatController;
 
 Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () {
 
@@ -34,6 +34,7 @@ Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () 
         Route::post('pesanan/{order}/reject', [OrderController::class, 'reject'])->whereNumber('order')->name('pesanan.reject');
         Route::post('pesanan/{order}/konfirmasi-cod', [OrderController::class, 'confirmCod'])->whereNumber('order')->name('pesanan.konfirmasi-cod');
         Route::post('pesanan/{order}/siapkan-pengiriman', [OrderController::class, 'prepareShipment'])->whereNumber('order')->name('pesanan.siapkan-pengiriman');
+        Route::post('pesanan/{order}/cancel', [OrderController::class, 'cancel'])->whereNumber('order')->name('pesanan.cancel');
 
         Route::get('hasil-ternak', [LivestockProductController::class, 'index'])->name('hasil-ternak.index');
         Route::get('hasil-ternak/create', [LivestockProductController::class, 'create'])->name('hasil-ternak.create');
