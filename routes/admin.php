@@ -5,7 +5,6 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\PaymentVerificationController;
 use App\Http\Controllers\Admin\CommodityTypeController;
 use App\Http\Controllers\Admin\FinanceRankingController;
-use App\Http\Controllers\Admin\CertificateVerificationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -34,16 +33,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::post('/{payment}/keputusan', [PaymentVerificationController::class, 'verify'])->name('verify');
         Route::get('/{payment}/bukti', [PaymentVerificationController::class, 'bukti'])->name('bukti');
     });
-        
-    // UC-20 Verifikasi sertifikat kontes
-    Route::prefix('verifikasi-sertifikat')->name('verifikasi-sertifikat.')->group(function () {
-        Route::get('/', [CertificateVerificationController::class, 'index'])->name('index');
-        Route::get('/{certificate}', [CertificateVerificationController::class, 'show'])->name('show');
-        Route::post('/{certificate}/keputusan', [CertificateVerificationController::class, 'verify'])->name('verify');
-        Route::get('/{certificate}/berkas', [CertificateVerificationController::class, 'berkas'])->name('berkas');
-    });
 
-        // UC-21 Data induk komoditas
+    // Verifikasi sertifikat kontes dihapus: keaslian sertifikat menjadi tanggung jawab peternak.
+
+    // UC-21 Data induk komoditas
     Route::prefix('data-induk')->name('data-induk.')->group(function () {
         Route::get('/', [CommodityTypeController::class, 'index'])->name('index');
         Route::post('/', [CommodityTypeController::class, 'store'])->name('store');
@@ -52,7 +45,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::post('/{type}/status', [CommodityTypeController::class, 'toggle'])->name('toggle');
     });
 
-        // UC-22 Peringkat keuangan
+    // UC-22 Peringkat keuangan
     Route::prefix('peringkat-keuangan')->name('peringkat-keuangan.')->group(function () {
         Route::get('/', [FinanceRankingController::class, 'index'])->name('index');
         Route::get('/ekspor', [FinanceRankingController::class, 'ekspor'])->name('ekspor');
