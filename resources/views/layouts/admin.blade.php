@@ -18,6 +18,7 @@
         'VERIFIKASI' => [
             ['Peternak', 'admin.verifikasi-toko.index', 'admin/verifikasi-toko*'],
             ['Pembayaran', 'admin.verifikasi-pembayaran.index', 'admin/verifikasi-pembayaran*'],
+            ['Penarikan', 'admin.penarikan.index', 'admin/penarikan*'],
             ['Sertifikat Kontes', 'admin.verifikasi-sertifikat.index', 'admin/verifikasi-sertifikat*'],
         ],
         'DATA & LAPORAN' => [

@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\Seller\ChatController;
+use App\Http\Controllers\Seller\BalanceController;
 use App\Http\Controllers\Seller\ContestHistoryController;
 use App\Http\Controllers\Seller\DashboardController;
 use App\Http\Controllers\Seller\EarningController;
 use App\Http\Controllers\Seller\FeedbackController;
+use App\Http\Controllers\Seller\FinancialReportController;
 use App\Http\Controllers\Seller\LivestockController;
 use App\Http\Controllers\Seller\LivestockProductController;
 use App\Http\Controllers\Seller\OrderController;
@@ -23,6 +25,11 @@ Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () 
 
     // Hanya untuk peternak yang sudah disetujui
     Route::middleware('seller.active')->group(function () {
+        Route::get('saldo', [BalanceController::class, 'index'])->name('saldo.index');
+        Route::post('saldo/tarik', [BalanceController::class, 'withdraw'])->name('saldo.tarik');
+        Route::get('laporan', [FinancialReportController::class, 'index'])->name('laporan.index');
+        Route::get('laporan/excel', [FinancialReportController::class, 'excel'])->name('laporan.excel');
+        Route::get('laporan/pdf', [FinancialReportController::class, 'pdf'])->name('laporan.pdf');
         Route::get('feedback', [FeedbackController::class, 'index'])->name('feedback.index');
         Route::get('performa', [PerformanceController::class, 'index'])->name('performa.index');
         Route::get('penghasilan', [EarningController::class, 'index'])->name('penghasilan.index');
