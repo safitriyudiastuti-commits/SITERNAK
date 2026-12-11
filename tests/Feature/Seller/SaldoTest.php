@@ -41,6 +41,50 @@ class SaldoTest extends TestCase
         $this->assertDatabaseCount('withdrawals', 0);
     }
 
+    public function test_completed_cod_orders_do_not_increase_withdrawable_balance(): void
+    {
+        [$seller, $store] = $this->sellerWithStore();
+        $this->createOrder($store, 'ORD-BALANCE-COD', 'selesai', 100000, 'belum', 'cod');
+
+        $this->actingAs($seller)->get(route('seller.saldo.index'))
+            ->assertOk()
+            ->assertViewHas('availableBalance', 0)
+            ->assertSeeText('Pesanan COD tidak masuk saldo yang dapat ditarik karena dibayar langsung ke peternak.');
+    }
+
+    public function test_completed_paid_transfer_orders_increase_withdrawable_balance(): void
+    {
+        [$seller, $store] = $this->sellerWithStore();
+        $this->createOrder($store, 'ORD-BALANCE-TRANSFER-PAID', 'selesai', 100000, 'sah', 'transfer_bank');
+
+        $this->actingAs($seller)->get(route('seller.saldo.index'))
+            ->assertOk()
+            ->assertViewHas('availableBalance', 97000);
+    }
+
+    public function test_completed_transfer_orders_without_confirmed_payment_do_not_increase_withdrawable_balance(): void
+    {
+        [$seller, $store] = $this->sellerWithStore();
+        $this->createOrder($store, 'ORD-BALANCE-TRANSFER-UNPAID', 'selesai', 100000, 'menunggu_verifikasi', 'transfer_bank');
+
+        $this->actingAs($seller)->get(route('seller.saldo.index'))
+            ->assertOk()
+            ->assertViewHas('availableBalance', 0);
+    }
+
+    public function test_withdrawal_cannot_exceed_withdrawable_net_when_cod_income_is_present(): void
+    {
+        [$seller, $store] = $this->sellerWithStore();
+        $this->createOrder($store, 'ORD-BALANCE-COD-IGNORED', 'selesai', 1000000, 'belum', 'cod');
+        $this->createOrder($store, 'ORD-BALANCE-TRANSFER-ONLY', 'selesai', 100000, 'sah', 'transfer_bank');
+
+        $this->actingAs($seller)->from(route('seller.saldo.index'))
+            ->post(route('seller.saldo.tarik'), $this->withdrawalData(100000))
+            ->assertRedirect(route('seller.saldo.index'))
+            ->assertSessionHasErrors('jumlah');
+        $this->assertDatabaseCount('withdrawals', 0);
+    }
+
     public function test_withdrawal_below_minimum_is_rejected(): void
     {
         [$seller] = $this->sellerWithStore();
@@ -96,13 +140,13 @@ class SaldoTest extends TestCase
         return [$seller, $store];
     }
 
-    private function createOrder(Store $store, string $number, string $status, int $amount): Order
+    private function createOrder(Store $store, string $number, string $status, int $amount, string $paymentStatus = 'sah', string $method = 'transfer_bank'): Order
     {
         return Order::query()->create([
             'nomor_order' => $number, 'buyer_id' => User::factory()->create()->id, 'store_id' => $store->id,
             'livestock_id' => null, 'livestock_product_id' => null, 'nama_item' => 'Ternak', 'tipe_item' => 'individual',
             'jumlah' => 1, 'satuan' => 'ekor', 'harga_satuan' => $amount, 'total_harga' => $amount,
-            'metode_bayar' => 'transfer_bank', 'status_bayar' => 'sah', 'status' => $status,
+            'metode_bayar' => $method, 'status_bayar' => $paymentStatus, 'status' => $status,
             'nama_penerima' => 'Penerima', 'no_hp_penerima' => '08123456789', 'alamat_penerima' => 'Alamat penerima',
             'kota_kabupaten_penerima' => 'Banyuwangi', 'provinsi_penerima' => 'Jawa Timur',
         ]);

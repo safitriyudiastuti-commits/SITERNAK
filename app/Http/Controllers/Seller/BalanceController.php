@@ -29,7 +29,7 @@ class BalanceController extends Controller
             'lifetime' => $lifetime,
             'paidOut' => (int) $paidOut,
             'processing' => (int) $processing,
-            'availableBalance' => max(0, $lifetime['net'] - (int) $withdrawn),
+            'availableBalance' => max(0, $balances->withdrawableNet($store->id) - (int) $withdrawn),
             'withdrawals' => Withdrawal::query()->where('store_id', $store->id)->latest()->paginate(10),
         ]);
     }
@@ -61,7 +61,7 @@ class BalanceController extends Controller
                 ]);
             }
 
-            $net = $balances->summarize($balances->completedOrders($lockedStore->id))['net'];
+            $net = $balances->withdrawableNet($lockedStore->id);
             $reserved = (int) Withdrawal::query()
                 ->where('store_id', $lockedStore->id)
                 ->whereIn('status', ['menunggu', 'diproses', 'selesai'])

@@ -7,7 +7,7 @@
     <div><p class="text-sm font-medium text-[#2d5a27]">Keuangan toko</p><h1 class="mt-1 text-2xl font-bold text-gray-900">Saldo Penjual</h1><p class="mt-1 text-sm text-gray-500">Kelola saldo dan permintaan penarikan untuk {{ $store->name }}.</p></div>
     <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div class="rounded-xl bg-[#2d5a27] p-5 text-white shadow-sm"><p class="text-sm text-white/80">Saldo tersedia</p><p class="mt-2 text-2xl font-bold">Rp{{ number_format($availableBalance, 0, ',', '.') }}</p></div>
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><p class="text-sm text-gray-500">Total pendapatan bersih</p><p class="mt-2 text-2xl font-bold text-gray-900">Rp{{ number_format($lifetime['net'], 0, ',', '.') }}</p></div>
+        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><p class="text-sm text-gray-500">Total pendapatan bersih</p><p class="mt-2 text-2xl font-bold text-gray-900">Rp{{ number_format($lifetime['net'], 0, ',', '.') }}</p><p class="mt-1 text-xs text-gray-500">Pesanan COD tidak masuk saldo yang dapat ditarik karena dibayar langsung ke peternak.</p></div>
         <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><p class="text-sm text-gray-500">Total sudah ditarik</p><p class="mt-2 text-2xl font-bold text-gray-900">Rp{{ number_format($paidOut, 0, ',', '.') }}</p></div>
         <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><p class="text-sm text-gray-500">Penarikan dalam proses</p><p class="mt-2 text-2xl font-bold text-amber-700">Rp{{ number_format($processing, 0, ',', '.') }}</p></div>
     </section>

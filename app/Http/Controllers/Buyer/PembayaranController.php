@@ -84,7 +84,7 @@ class PembayaranController extends Controller
                     'order_id' => $lockedOrder->id,
                     'order_number' => $lockedOrder->nomor_order,
                     'buyer_name' => Auth::user()->name,
-                    'store_name' => $lockedOrder->store?->nama_toko ?? 'Peternak',
+                    'store_name' => $lockedOrder->store?->name ?? 'Peternak',
                     'item_summary' => $lockedOrder->nama_item,
                     'amount' => $lockedOrder->total_harga,
                     'amount_billed' => $lockedOrder->total_harga,

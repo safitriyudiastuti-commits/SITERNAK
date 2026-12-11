@@ -56,6 +56,18 @@ class SellerBalanceService
         return $summary;
     }
 
+    public function withdrawableOrders(int $storeId): Collection
+    {
+        return $this->completedOrders($storeId)
+            ->filter(fn (object $order): bool => $order->metode_bayar !== 'cod' && $order->status_bayar === 'sah')
+            ->values();
+    }
+
+    public function withdrawableNet(int $storeId): int
+    {
+        return $this->summarize($this->withdrawableOrders($storeId))['net'];
+    }
+
     public function netTotalsByCompletionDay(int $storeId, Carbon $from, Carbon $to): Collection
     {
         $completionDate = DB::table('order_status_histories')
