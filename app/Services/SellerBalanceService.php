@@ -55,4 +55,30 @@ class SellerBalanceService
 
         return $summary;
     }
+
+    public function netTotalsByCompletionDay(int $storeId, Carbon $from, Carbon $to): Collection
+    {
+        $completionDate = DB::table('order_status_histories')
+            ->select('created_at')
+            ->whereColumn('order_id', 'orders.id')
+            ->where('status', 'selesai')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(1);
+        $completedOrders = DB::table('orders')
+            ->select('orders.total_harga')
+            ->selectRaw('COALESCE(('.$completionDate->toSql().'), orders.updated_at) as completed_at', $completionDate->getBindings())
+            ->where('orders.store_id', $storeId)
+            ->where('orders.status', 'selesai');
+        $feePercent = (float) config('siternak.platform_fee_percent', 3);
+
+        return DB::query()
+            ->fromSub($completedOrders, 'completed_orders')
+            ->selectRaw('DATE(completed_at) as completion_day')
+            ->selectRaw('SUM(ROUND(total_harga, 0) - ROUND(ROUND(total_harga, 0) * ? / 100, 0)) as net', [$feePercent])
+            ->whereRaw('DATE(completed_at) >= ?', [$from->toDateString()])
+            ->whereRaw('DATE(completed_at) < ?', [$to->toDateString()])
+            ->groupByRaw('DATE(completed_at)')
+            ->get();
+    }
 }
