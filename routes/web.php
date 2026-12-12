@@ -68,6 +68,10 @@ Route::middleware('auth')
         Route::get('/', [PemesananController::class, 'create'])
             ->name('create');
 
+        // Menghitung jarak rute dan biaya pengiriman.
+        Route::post('/hitung-ongkir', [PemesananController::class, 'hitungOngkir'])
+            ->name('hitung-ongkir');
+
         Route::post('/', [PemesananController::class, 'store'])
             ->name('store');
     });

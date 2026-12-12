@@ -15,20 +15,41 @@ class Order extends Model
         'store_id',
         'livestock_id',
         'livestock_product_id',
+
+        // Informasi barang
         'nama_item',
         'tipe_item',
         'jumlah',
         'satuan',
         'harga_satuan',
+
+        // Rincian biaya transaksi
+        'subtotal_harga',
+        'service_fee',
+        'shipping_distance_km',
+        'shipping_rate_per_km',
+        'shipping_cost',
         'total_harga',
+
+        // Snapshot koordinat
+        'store_latitude',
+        'store_longitude',
+        'buyer_latitude',
+        'buyer_longitude',
+
+        // Pembayaran
         'metode_bayar',
         'status_bayar',
         'status',
+
+        // Informasi penerima
         'nama_penerima',
         'no_hp_penerima',
         'alamat_penerima',
         'kota_kabupaten_penerima',
         'provinsi_penerima',
+
+        // Informasi penyelesaian
         'diterima_at',
         'catatan',
         'alasan_penolakan',
@@ -37,7 +58,21 @@ class Order extends Model
     protected $casts = [
         'jumlah' => 'decimal:2',
         'harga_satuan' => 'decimal:2',
+
+        // Biaya transaksi
+        'subtotal_harga' => 'decimal:2',
+        'service_fee' => 'decimal:2',
+        'shipping_distance_km' => 'decimal:2',
+        'shipping_rate_per_km' => 'decimal:2',
+        'shipping_cost' => 'decimal:2',
         'total_harga' => 'decimal:2',
+
+        // Koordinat
+        'store_latitude' => 'decimal:7',
+        'store_longitude' => 'decimal:7',
+        'buyer_latitude' => 'decimal:7',
+        'buyer_longitude' => 'decimal:7',
+
         'diterima_at' => 'datetime',
     ];
 
@@ -61,7 +96,6 @@ class Order extends Model
         return $this->belongsTo(LivestockProduct::class);
     }
 
-    /** Rincian barang dalam pesanan ini (satu pesanan boleh berisi beberapa barang dari satu toko). */
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class)->orderBy('id');
