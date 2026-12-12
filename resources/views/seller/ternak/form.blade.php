@@ -382,18 +382,6 @@
                         @if ($contestHistories->isNotEmpty())
                             <div class="space-y-2">
                                 @foreach ($contestHistories as $history)
-                                    @php
-                                        $contestStatusClasses = [
-                                            'pending' => 'bg-[#fff1c9] text-[#a16207]',
-                                            'verified' => 'bg-[#e0f3e7] text-[#247341]',
-                                            'rejected' => 'bg-[#fee2e2] text-[#b91c1c]',
-                                        ];
-                                        $contestStatusLabels = [
-                                            'pending' => 'Menunggu verifikasi',
-                                            'verified' => 'Terverifikasi',
-                                            'rejected' => 'Ditolak',
-                                        ];
-                                    @endphp
                                     <article class="rounded-lg border border-gray-200 bg-[#fafaf8] p-3">
                                         <div class="flex flex-wrap items-center justify-between gap-2">
                                             <span class="text-xs font-semibold text-gray-900">{{ $history->contest_name }}</span>
@@ -504,7 +492,7 @@
                                     <path d="m18 23-7-8m35 8 7-8M25 33h.1m14 0h.1M27 42c3 3 7 3 10 0" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
                                 </svg>
                             @endif
-                            <span class="absolute left-2 top-2 rounded-full bg-[#2d5a27] px-2 py-1 text-[9px] font-semibold text-white">Terverifikasi</span>
+                            
                         </div>
                         <div class="space-y-2.5 p-3">
                             <h3 id="preview-title" class="text-xs font-semibold text-gray-900">

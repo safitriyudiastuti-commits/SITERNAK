@@ -18,6 +18,8 @@ class ContestHistoryTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const BADGE_BERPRESTASI = '<span class="mt-2 inline-flex rounded-full bg-[#e0f3e7] px-2.5 py-1 text-[10px] font-semibold text-[#247341]">Berprestasi</span>';
+
     private CommodityCategory $category;
 
     private CommodityType $contestType;
@@ -41,7 +43,7 @@ class ContestHistoryTest extends TestCase
         $this->batchType = $this->makeType('Sapi Batch Kontes', ['Postur'], ['batch']);
     }
 
-    public function test_peternak_dapat_menambah_riwayat_dan_sertifikat_privat_dengan_status_pending(): void
+    public function test_peternak_dapat_menambah_riwayat_dan_sertifikat_public_yang_langsung_tampil(): void
     {
         Storage::fake('private');
         Storage::fake('public');
@@ -57,16 +59,16 @@ class ContestHistoryTest extends TestCase
             ->assertSessionHas('success');
 
         $history = LivestockContestHistory::query()->firstOrFail();
-        $this->assertSame('pending', $history->status);
         $this->assertDatabaseHas('livestock_contest_histories', [
             'livestock_id' => $livestock->id,
             'contest_name' => 'Kontes Sapi Jawa Timur 2025',
             'category' => 'Postur',
             'rank' => 'Juara 2',
-            'status' => 'pending',
         ]);
-        Storage::disk('private')->assertExists($history->certificate_path);
-        Storage::disk('public')->assertMissing($history->certificate_path);
+        // Tanpa verifikasi admin: langsung tampil ke pembeli.
+        $this->assertSame([$history->id], LivestockContestHistory::publicVerified()->pluck('id')->all());
+        Storage::disk('public')->assertExists($history->certificate_path);
+        Storage::disk('private')->assertMissing($history->certificate_path);
     }
 
     public function test_sertifikat_hanya_menerima_jpg_png_pdf_maksimal_5_mb(): void
@@ -123,68 +125,56 @@ class ContestHistoryTest extends TestCase
             ->assertDontSeeText('Tambah riwayat kontes');
     }
 
-    public function test_lencana_hanya_muncul_untuk_riwayat_terverifikasi(): void
+    public function test_lencana_berprestasi_muncul_setelah_ada_riwayat_tanpa_menunggu_verifikasi(): void
     {
         $store = $this->activeStore();
-        $verifiedLivestock = $this->createLivestock($store, $this->contestType);
-        $pendingLivestock = $this->createLivestock($store, $this->contestType);
-        $this->createHistory($verifiedLivestock, ['status' => 'verified']);
-        $this->createHistory($pendingLivestock, ['status' => 'pending']);
+        $withHistory = $this->createLivestock($store, $this->contestType);
+        $withoutHistory = $this->createLivestock($store, $this->contestType);
+        $this->createHistory($withHistory);
 
         $this->actingAs($store->owner)
-            ->get(route('seller.ternak.index'))
+            ->get(route('seller.ternak.show', $withHistory))
             ->assertOk()
-            ->assertSeeText('Terverifikasi');
+            ->assertSee(self::BADGE_BERPRESTASI, false)
+            ->assertDontSeeText('Menunggu verifikasi');
 
         $this->actingAs($store->owner)
-            ->get(route('seller.ternak.show', $verifiedLivestock))
+            ->get(route('seller.ternak.show', $withoutHistory))
             ->assertOk()
-            ->assertSee('<span class="mt-2 inline-flex rounded-full bg-[#e0f3e7] px-2.5 py-1 text-[10px] font-semibold text-[#247341]">Terverifikasi</span>', false);
-
-        $this->actingAs($store->owner)
-            ->get(route('seller.ternak.show', $pendingLivestock))
-            ->assertOk()
-            ->assertSeeText('Menunggu verifikasi')
-            ->assertDontSee('<span class="mt-2 inline-flex rounded-full bg-[#e0f3e7] px-2.5 py-1 text-[10px] font-semibold text-[#247341]">Terverifikasi</span>', false);
+            ->assertDontSee(self::BADGE_BERPRESTASI, false);
     }
 
-    public function test_alasan_penolakan_hanya_ditampilkan_di_detail_milik_peternak(): void
+    public function test_semua_riwayat_langsung_publik_dan_detail_hanya_untuk_pemilik(): void
     {
         $store = $this->activeStore();
         $otherStore = $this->activeStore();
         $livestock = $this->createLivestock($store, $this->contestType);
-        $history = $this->createHistory($livestock, [
-            'status' => 'rejected',
-            'rejection_reason' => 'Sertifikat tidak terbaca.',
-        ]);
-        $verifiedHistory = $this->createHistory(
-            $this->createLivestock($store, $this->contestType),
-            ['status' => 'verified']
-        );
+        $history = $this->createHistory($livestock);
+        $second = $this->createHistory($this->createLivestock($store, $this->contestType));
 
         $this->actingAs($store->owner)
             ->get(route('seller.ternak.show', $livestock))
             ->assertOk()
-            ->assertSeeText('Sertifikat tidak terbaca.');
+            ->assertSeeText('Kontes Sapi Jawa Timur 2025');
 
         $this->actingAs($otherStore->owner)
             ->get(route('seller.ternak.show', $livestock))
             ->assertNotFound();
 
-        $this->assertSame(
-            [$verifiedHistory->id],
+        $this->assertEqualsCanonicalizing(
+            [$history->id, $second->id],
             LivestockContestHistory::publicVerified()->pluck('id')->all()
         );
     }
 
     public function test_pemilik_dapat_mengunduh_sertifikat_dan_toko_lain_ditolak(): void
     {
-        Storage::fake('private');
+        Storage::fake('public');
         $store = $this->activeStore();
         $otherStore = $this->activeStore();
         $livestock = $this->createLivestock($store, $this->contestType);
         $history = $this->createHistory($livestock);
-        Storage::disk('private')->put($history->certificate_path, 'private certificate');
+        Storage::disk('public')->put($history->certificate_path, 'public certificate');
 
         $this->actingAs($store->owner)
             ->get(route('seller.ternak.kontes.sertifikat', [$livestock, $history]))
@@ -202,13 +192,14 @@ class ContestHistoryTest extends TestCase
         $this->assertDatabaseHas('livestock_contest_histories', ['id' => $history->id]);
     }
 
-    public function test_pemilik_dapat_menghapus_riwayat_dan_sertifikat_privat(): void
+    
+    public function test_pemilik_dapat_menghapus_riwayat_dan_sertifikat_public(): void
     {
-        Storage::fake('private');
+        Storage::fake('public');
         $store = $this->activeStore();
         $livestock = $this->createLivestock($store, $this->contestType);
         $history = $this->createHistory($livestock);
-        Storage::disk('private')->put($history->certificate_path, 'private certificate');
+        Storage::disk('public')->put($history->certificate_path, 'public certificate');
 
         $this->actingAs($store->owner)
             ->delete(route('seller.ternak.kontes.destroy', [$livestock, $history]))
@@ -216,24 +207,25 @@ class ContestHistoryTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertDatabaseMissing('livestock_contest_histories', ['id' => $history->id]);
-        Storage::disk('private')->assertMissing($history->certificate_path);
+        Storage::disk('public')->assertMissing($history->certificate_path);
     }
 
-    public function test_menghapus_ternak_juga_menghapus_sertifikat_kontes_privat(): void
+    public function test_menghapus_ternak_juga_menghapus_sertifikat_kontes_public(): void
     {
-        Storage::fake('private');
+        Storage::fake('public');
         $store = $this->activeStore();
         $livestock = $this->createLivestock($store, $this->contestType);
         $history = $this->createHistory($livestock);
-        Storage::disk('private')->put($history->certificate_path, 'private certificate');
+        Storage::disk('public')->put($history->certificate_path, 'public certificate');
 
         $this->actingAs($store->owner)
             ->delete(route('seller.ternak.destroy', $livestock))
             ->assertRedirect(route('seller.ternak.index'));
 
         $this->assertDatabaseMissing('livestock_contest_histories', ['id' => $history->id]);
-        Storage::disk('private')->assertMissing($history->certificate_path);
+        Storage::disk('public')->assertMissing($history->certificate_path);
     }
+
 
     private function makeType(string $name, array $contestCategories, array $sellingModes): CommodityType
     {
@@ -295,7 +287,7 @@ class ContestHistoryTest extends TestCase
             'certificate_path' => "livestock-contests/{$livestock->store_id}/{$livestock->id}/sertifikat.pdf",
             'certificate_original_name' => 'sertifikat.pdf',
             'certificate_mime_type' => 'application/pdf',
-            'status' => 'pending',
+            'status' => 'verified',
             'rejection_reason' => null,
         ], $overrides));
     }
