@@ -10,11 +10,14 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\Store;
+use App\Notifications\SellerNewOrder;
 use App\Support\SumberKatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Pemesanan: SATU pesanan = SATU toko, dan boleh berisi BEBERAPA barang dari toko itu.
@@ -217,6 +220,16 @@ class PemesananController extends Controller
 
             return $order->id;
         });
+
+        try {
+            $order = Order::query()->with('store.owner')->find($idPesanan);
+            $order?->store?->owner?->notify(new SellerNewOrder($order));
+        } catch (Throwable $exception) {
+            Log::error('Gagal mengirim notifikasi pesanan baru ke peternak.', [
+                'order_id' => $idPesanan,
+                'exception' => $exception->getMessage(),
+            ]);
+        }
 
         return redirect()
             ->route('buyer.pesanan.show', $idPesanan)

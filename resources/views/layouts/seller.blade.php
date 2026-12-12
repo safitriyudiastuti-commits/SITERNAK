@@ -85,7 +85,10 @@
 </head>
 <body class="text-gray-800">
 @php
-    $sellerName = request()->user()?->name ?? 'Penjual';
+    $sellerUser = request()->user();
+    $sellerName = $sellerUser?->name ?? 'Penjual';
+    $sellerUnreadCount = $sellerUser?->unreadNotifications()->count() ?? 0;
+    $sellerNotifications = $sellerUser?->notifications()->latest()->limit(8)->get() ?? collect();
     $menuGroups = [
         [
             'title' => 'TOKO SAYA',
@@ -203,12 +206,43 @@
             </label>
 
             <div class="flex shrink-0 items-center gap-4">
-                <button type="button" aria-label="Notifikasi" class="relative rounded-full p-1.5 text-gray-600 hover:bg-gray-100">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="h-5 w-5">
-                        <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    <span class="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-red-500"></span>
-                </button>
+                <div class="relative" id="seller-notification-menu">
+                    <button type="button" id="seller-notification-toggle" aria-label="Notifikasi" aria-expanded="false" aria-controls="seller-notification-dropdown" class="relative rounded-full p-1.5 text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-[#2d5a27]/20">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="h-5 w-5">
+                            <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        @if ($sellerUnreadCount > 0)
+                            <span class="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white" aria-label="{{ $sellerUnreadCount }} notifikasi belum dibaca">{{ $sellerUnreadCount > 9 ? '9+' : $sellerUnreadCount }}</span>
+                        @endif
+                    </button>
+
+                    <div id="seller-notification-dropdown" hidden class="absolute right-0 z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl">
+                        <div class="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
+                            <h2 class="text-sm font-semibold text-gray-900">Notifikasi</h2>
+                            @if ($sellerUnreadCount > 0)
+                                <form method="POST" action="{{ route('seller.notifikasi.baca-semua') }}">
+                                    @csrf
+                                    <button type="submit" class="text-xs font-semibold text-[#2d5a27] hover:underline">Tandai semua dibaca</button>
+                                </form>
+                            @endif
+                        </div>
+                        <div class="max-h-96 divide-y divide-gray-100 overflow-y-auto" aria-label="Delapan notifikasi terbaru">
+                            @forelse ($sellerNotifications as $notification)
+                                <form method="POST" action="{{ route('seller.notifikasi.baca', $notification->id) }}">
+                                    @csrf
+                                    <button type="submit" class="block w-full px-4 py-3 text-left hover:bg-[#f7f8f5] {{ $notification->read_at === null ? 'bg-green-50/50' : '' }}">
+                                        <span class="block text-sm {{ $notification->read_at === null ? 'font-bold text-gray-900' : 'font-medium text-gray-800' }}">{{ $notification->data['judul'] ?? 'Notifikasi' }}</span>
+                                        @if (! empty($notification->data['pesan']))<span class="mt-1 block line-clamp-2 text-xs text-gray-600">{{ $notification->data['pesan'] }}</span>@endif
+                                        <time class="mt-1 block text-[10px] text-gray-400" datetime="{{ $notification->created_at?->toISOString() }}">{{ $notification->created_at?->locale('id')->diffForHumans() }}</time>
+                                    </button>
+                                </form>
+                            @empty
+                                <p class="px-4 py-8 text-center text-sm text-gray-500">Belum ada notifikasi.</p>
+                            @endforelse
+                        </div>
+                        <a href="{{ route('seller.notifikasi.index') }}" class="block border-t border-gray-100 px-4 py-3 text-center text-sm font-semibold text-[#2d5a27] hover:bg-[#f7f8f5]">Lihat semua</a>
+                    </div>
+                </div>
                 <span class="h-6 border-l border-gray-200"></span>
                 <div class="flex items-center gap-2">
                     <span class="flex h-8 w-8 items-center justify-center rounded-full bg-[#dfe9d8] text-xs font-semibold text-[#2d5a27]">
@@ -245,5 +279,36 @@
         </main>
     </div>
 </div>
+<script>
+    (() => {
+        const root = document.getElementById('seller-notification-menu');
+        const toggle = document.getElementById('seller-notification-toggle');
+        const dropdown = document.getElementById('seller-notification-dropdown');
+
+        if (!root || !toggle || !dropdown) return;
+
+        const closeDropdown = () => {
+            dropdown.hidden = true;
+            toggle.setAttribute('aria-expanded', 'false');
+        };
+
+        toggle.addEventListener('click', () => {
+            const isOpen = !dropdown.hidden;
+            dropdown.hidden = isOpen;
+            toggle.setAttribute('aria-expanded', String(!isOpen));
+        });
+
+        document.addEventListener('click', (event) => {
+            if (!root.contains(event.target)) closeDropdown();
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                closeDropdown();
+                toggle.focus();
+            }
+        });
+    })();
+</script>
 </body>
 </html>

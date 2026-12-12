@@ -9,6 +9,7 @@ use App\Http\Controllers\Seller\FeedbackController;
 use App\Http\Controllers\Seller\FinancialReportController;
 use App\Http\Controllers\Seller\LivestockController;
 use App\Http\Controllers\Seller\LivestockProductController;
+use App\Http\Controllers\Seller\NotificationController;
 use App\Http\Controllers\Seller\OrderController;
 use App\Http\Controllers\Seller\PerformanceController;
 use App\Http\Controllers\Seller\ReviewController;
@@ -25,6 +26,9 @@ Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () 
 
     // Hanya untuk peternak yang sudah disetujui
     Route::middleware('seller.active')->group(function () {
+        Route::get('notifikasi', [NotificationController::class, 'index'])->name('notifikasi.index');
+        Route::post('notifikasi/baca-semua', [NotificationController::class, 'markAllRead'])->name('notifikasi.baca-semua');
+        Route::post('notifikasi/{id}/baca', [NotificationController::class, 'markRead'])->name('notifikasi.baca');
         Route::get('saldo', [BalanceController::class, 'index'])->name('saldo.index');
         Route::post('saldo/tarik', [BalanceController::class, 'withdraw'])->name('saldo.tarik');
         Route::get('laporan', [FinancialReportController::class, 'index'])->name('laporan.index');

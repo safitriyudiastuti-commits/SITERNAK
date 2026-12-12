@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Notifications\SellerPaymentDecision;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class PaymentVerificationController extends Controller
 {
@@ -59,7 +62,7 @@ class PaymentVerificationController extends Controller
             ? Payment::DISETUJUI
             : Payment::DITOLAK;
 
-        DB::transaction(function () use ($payment, $request, $data, $status) {
+        $orderId = DB::transaction(function () use ($payment, $request, $data, $status): ?int {
             $payment = Payment::whereKey($payment->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -90,9 +93,26 @@ class PaymentVerificationController extends Controller
                             ? 'sah'
                             : 'belum',
                     ]);
+
+                    return (int) $order->id;
                 }
             }
+
+            return null;
         });
+
+        if ($orderId !== null) {
+            try {
+                $order = Order::query()->with('store.owner')->find($orderId);
+                $order?->store?->owner?->notify(new SellerPaymentDecision($order, $status === Payment::DISETUJUI));
+            } catch (Throwable $exception) {
+                Log::error('Gagal mengirim notifikasi keputusan pembayaran ke peternak.', [
+                    'payment_id' => $payment->id,
+                    'order_id' => $orderId,
+                    'exception' => $exception->getMessage(),
+                ]);
+            }
+        }
 
         return redirect()
             ->route('admin.verifikasi-pembayaran.index', [

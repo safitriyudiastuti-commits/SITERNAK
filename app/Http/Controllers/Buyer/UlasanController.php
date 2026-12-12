@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Buyer;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Review;
+use App\Notifications\SellerNewReview;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
@@ -65,6 +67,16 @@ class UlasanController extends Controller
             }
 
             throw $exception;
+        }
+
+        try {
+            $review->loadMissing(['order', 'store.owner']);
+            $review->store?->owner?->notify(new SellerNewReview($review));
+        } catch (Throwable $exception) {
+            Log::error('Gagal mengirim notifikasi ulasan baru ke peternak.', [
+                'review_id' => $review->id,
+                'exception' => $exception->getMessage(),
+            ]);
         }
 
         return redirect()
