@@ -222,6 +222,24 @@
                     <div id="product-media-preview" class="grid grid-cols-3 gap-2 sm:grid-cols-5"></div>
                 </section>
 
+
+                <section class="product-form-card space-y-3">
+                    <label for="description" class="block text-sm font-semibold text-gray-800">
+                        Deskripsi Produk
+                        <textarea
+                            id="description"
+                            name="description"
+                            rows="5"
+                            maxlength="5000"
+                            placeholder="Jelaskan kualitas, karakteristik, atau informasi tambahan tentang produk..."
+                            class="mt-2 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#2d5a27] focus:outline-none focus:ring-1 focus:ring-[#2d5a27]"
+                        >{{ old('description', $product?->description) }}</textarea>
+                        @error('description')
+                            <span class="mt-1 block text-xs text-red-600">{{ $message }}</span>
+                        @enderror
+                    </label>
+                </section>
+
                 <div class="flex flex-col-reverse justify-end gap-2 sm:flex-row">
                     <a href="{{ route('seller.hasil-ternak.index') }}" class="rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-50">Batal</a>
                     <button type="submit" class="rounded-lg bg-[#2d5a27] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#234a1f]">

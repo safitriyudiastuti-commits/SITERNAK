@@ -95,6 +95,7 @@ class LivestockRequest extends FormRequest
             'satuan_jual' => ['required', 'string', 'max:50'],
             'stok' => ['required', 'integer', 'min:0', 'max:1000000'],
             'status' => ['required', Rule::in(['aktif', 'nonaktif'])],
+            'description' => ['nullable', 'string', 'max:5000'],
             'media' => ['nullable', 'array', 'max:5'],
             'media.*' => ['file', 'mimes:jpg,jpeg,png,webp,mp4,mov,webm', 'max:10240'],
             'media_remove' => ['nullable', 'array'],
@@ -223,6 +224,7 @@ class LivestockRequest extends FormRequest
             'stok' => 'stok',
             'status' => 'status ketersediaan',
             'media' => 'foto dan video',
+            'description' => 'deskripsi ternak',
         ];
     }
 
