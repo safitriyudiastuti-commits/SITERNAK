@@ -8,9 +8,13 @@
         'semua' => 'Semua',
         'menunggu_konfirmasi' => 'Menunggu konfirmasi',
         'dikonfirmasi' => 'Dikonfirmasi',
+        'diproses' => 'Diproses',
+        'dikirim' => 'Dikirim',
         'menunggu_verifikasi_bayar' => 'Menunggu verifikasi bayar',
         'lunas' => 'Lunas',
         'selesai' => 'Selesai',
+        'ditolak' => 'Ditolak',
+        'dibatalkan' => 'Dibatalkan',
     ];
     $orderStatusLabels = [
         'menunggu_konfirmasi' => 'Menunggu konfirmasi',
