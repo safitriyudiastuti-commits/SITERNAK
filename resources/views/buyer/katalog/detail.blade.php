@@ -494,6 +494,7 @@ $urlChat = !empty($storeIdChat) && Route::has('buyer.chat.open')
     </div>
 @endif
 
+
 {{-- Modal Pratinjau Sertifikat --}}
 <dialog
     id="modal-sertifikat"
@@ -528,17 +529,6 @@ $urlChat = !empty($storeIdChat) && Route::has('buyer.chat.open')
             class="hidden h-[65vh] w-full rounded-lg bg-white"
         ></iframe>
     </div>
-
-    <div class="flex justify-end border-t border-gray-200 p-4">
-        <a
-            id="unduh-sertifikat"
-            href="#"
-            download
-            class="rounded-lg bg-[#2E5B2A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1F421C]"
-        >
-            Unduh sertifikat
-        </a>
-    </div>
 </dialog>
 
 @push('scripts')
@@ -570,7 +560,6 @@ $urlChat = !empty($storeIdChat) && Route::has('buyer.chat.open')
     const modalSertifikat = document.getElementById('modal-sertifikat');
     const gambarSertifikat = document.getElementById('pratinjau-gambar-sertifikat');
     const pdfSertifikat = document.getElementById('pratinjau-pdf-sertifikat');
-    const unduhSertifikat = document.getElementById('unduh-sertifikat');
 
     document.querySelectorAll('.buka-sertifikat').forEach(function (button) {
         button.addEventListener('click', function () {
@@ -590,9 +579,6 @@ $urlChat = !empty($storeIdChat) && Route::has('buyer.chat.open')
                 gambarSertifikat.src = url;
                 gambarSertifikat.classList.remove('hidden');
             }
-
-            unduhSertifikat.href = url;
-            unduhSertifikat.setAttribute('download', button.dataset.name || 'sertifikat');
 
             modalSertifikat.showModal();
         });
