@@ -465,6 +465,24 @@
                     @endif
                 </section>
 
+
+                <section class="livestock-form-card">
+                    <label for="description" class="livestock-form-label">
+                        Deskripsi Ternak
+                        <textarea
+                            id="description"
+                            name="description"
+                            rows="5"
+                            maxlength="5000"
+                            placeholder="Jelaskan kondisi, karakteristik, atau informasi tambahan tentang ternak..."
+                            class="livestock-form-control"
+                        >{{ old('description', $livestock?->description) }}</textarea>
+                        @error('description')
+                            <span class="mt-1 block text-xs text-red-600">{{ $message }}</span>
+                        @enderror
+                    </label>
+                </section>
+
                 <div class="flex flex-col-reverse justify-end gap-2 sm:flex-row">
                     <a href="{{ route('seller.ternak.index') }}"
                        class="rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-50">

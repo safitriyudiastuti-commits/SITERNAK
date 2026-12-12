@@ -29,6 +29,7 @@ class Livestock extends Model
         'satuan_jual',
         'stok',
         'status',
+        'description',
     ];
 
     protected function casts(): array

@@ -20,6 +20,7 @@ class LivestockProduct extends Model
         'grade',
         'penyimpanan_dingin',
         'asal_ternak',
+        'description',
     ];
 
     protected function casts(): array

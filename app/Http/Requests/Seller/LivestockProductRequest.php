@@ -53,6 +53,7 @@ class LivestockProductRequest extends FormRequest
             'grade' => ['nullable', 'string', 'max:50'],
             'penyimpanan_dingin' => ['required', 'boolean'],
             'asal_ternak' => ['nullable', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:5000'],
             'media' => ['nullable', 'array', 'max:5'],
             'media.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'media_remove' => ['nullable', 'array'],
@@ -150,6 +151,7 @@ class LivestockProductRequest extends FormRequest
             'penyimpanan_dingin' => 'penyimpanan dingin',
             'asal_ternak' => 'asal ternak',
             'media' => 'foto produk',
+            'description' => 'deskripsi produk',
         ];
     }
 }
