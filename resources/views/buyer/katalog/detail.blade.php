@@ -410,11 +410,6 @@ $urlChat = !empty($storeIdChat) && Route::has('buyer.chat.open')
                 <h2 class="text-[0.9375rem] font-bold text-[#1C2118]">
                     Riwayat prestasi
                 </h2>
-
-                <span class="inline-flex h-[1.5rem] items-center gap-1 rounded-full bg-[#DCF3E3] px-2.5 text-[0.6875rem] font-semibold text-[#166534]">
-                    <span>✓</span>
-                    Hanya yang terverifikasi
-                </span>
             </div>
 
             @forelse ($prestasi as $item)
@@ -454,37 +449,41 @@ $urlChat = !empty($storeIdChat) && Route::has('buyer.chat.open')
                         </p>
                     </div>
 
-                    {{-- Status dan sertifikat --}}
-                    <div class="flex shrink-0 flex-col items-end gap-3">
+                    
+            {{-- Sertifikat --}}
+            <div class="flex shrink-0 items-center">
+                @if (!empty($item['berkas']))
+                    @php
+                        $berkas = $item['berkas'];
 
-                        <span class="inline-flex h-[1.5rem] items-center gap-1 rounded-full bg-[#DCF3E3] px-2.5 text-[0.6875rem] font-semibold text-[#166534]">
-                            ✓ Terverifikasi
-                        </span>
+                        $urlSertifikat = \Illuminate\Support\Str::startsWith($berkas, ['http://', 'https://'])
+                            ? $berkas
+                            : asset('storage/' . ltrim(preg_replace('#^storage/#', '', $berkas), '/'));
 
-                        @if (!empty($item['berkas']))
-                            @php
-                                $berkas = $item['berkas'];
+                        $extension = strtolower(pathinfo(
+                            parse_url($urlSertifikat, PHP_URL_PATH) ?? $urlSertifikat,
+                            PATHINFO_EXTENSION
+                        ));
+                    @endphp
 
-                                $urlSertifikat = \Illuminate\Support\Str::startsWith($berkas, ['http://', 'https://'])
-                                    ? $berkas
-                                    : asset('storage/' . ltrim(preg_replace('#^storage/#', '', $berkas), '/'));
-                            @endphp
+                    <button
+                        type="button"
+                        class="buka-sertifikat text-[0.75rem] font-bold text-[#1F421C] hover:underline"
+                        data-url="{{ $urlSertifikat }}"
+                        data-type="{{ $extension === 'pdf' ? 'pdf' : 'image' }}"
+                        data-name="{{ basename($berkas) }}"
+                    >
+                        Lihat sertifikat
+                    </button>
+                @else
+                    <span class="text-[0.6875rem] text-[#9AA093]">
+                        Sertifikat belum tersedia
+                    </span>
+                @endif
+            </div>
 
-                            <a
-                                href="{{ $urlSertifikat }}"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="text-[0.75rem] font-bold text-[#1F421C] hover:underline"
-                            >
-                                Lihat sertifikat
-                            </a>
-                        @else
-                            <span class="text-[0.6875rem] text-[#9AA093]">
-                                Sertifikat belum tersedia
-                            </span>
-                        @endif
-                    </div>
-                </div>
+            </div>
+
             @empty
                 <p class="mt-4 text-sm text-[#9AA093]">
                     Belum ada prestasi kontes yang tercatat.
@@ -494,6 +493,53 @@ $urlChat = !empty($storeIdChat) && Route::has('buyer.chat.open')
         </section>
     </div>
 @endif
+
+{{-- Modal Pratinjau Sertifikat --}}
+<dialog
+    id="modal-sertifikat"
+    class="m-auto w-[min(90vw,900px)] max-h-[90vh] overflow-hidden rounded-xl bg-white p-0 shadow-2xl backdrop:bg-black/60"
+>
+    <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+        <h2 class="text-base font-bold text-[#1C2118]">
+            Sertifikat Prestasi
+        </h2>
+
+        <button
+            type="button"
+            id="tutup-sertifikat"
+            class="rounded-lg px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100"
+        >
+            Tutup
+        </button>
+    </div>
+
+    <div class="max-h-[70vh] overflow-auto bg-gray-100 p-3">
+        <img
+            id="pratinjau-gambar-sertifikat"
+            src=""
+            alt="Sertifikat prestasi ternak"
+            class="mx-auto hidden max-h-[65vh] max-w-full object-contain"
+        >
+
+        <iframe
+            id="pratinjau-pdf-sertifikat"
+            src=""
+            title="Pratinjau PDF sertifikat"
+            class="hidden h-[65vh] w-full rounded-lg bg-white"
+        ></iframe>
+    </div>
+
+    <div class="flex justify-end border-t border-gray-200 p-4">
+        <a
+            id="unduh-sertifikat"
+            href="#"
+            download
+            class="rounded-lg bg-[#2E5B2A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1F421C]"
+        >
+            Unduh sertifikat
+        </a>
+    </div>
+</dialog>
 
 @push('scripts')
 <script>
@@ -518,6 +564,52 @@ $urlChat = !empty($storeIdChat) && Route::has('buyer.chat.open')
 
             thumbnail.classList.add('ring-[2.5px]', 'ring-inset', 'ring-[#2E5B2A]');
         });
+    });
+
+    // Pratinjau sertifikat tanpa membuka tab baru.
+    const modalSertifikat = document.getElementById('modal-sertifikat');
+    const gambarSertifikat = document.getElementById('pratinjau-gambar-sertifikat');
+    const pdfSertifikat = document.getElementById('pratinjau-pdf-sertifikat');
+    const unduhSertifikat = document.getElementById('unduh-sertifikat');
+
+    document.querySelectorAll('.buka-sertifikat').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const url = button.dataset.url;
+            const type = button.dataset.type;
+
+            gambarSertifikat.classList.add('hidden');
+            pdfSertifikat.classList.add('hidden');
+
+            gambarSertifikat.removeAttribute('src');
+            pdfSertifikat.removeAttribute('src');
+
+            if (type === 'pdf') {
+                pdfSertifikat.src = url;
+                pdfSertifikat.classList.remove('hidden');
+            } else {
+                gambarSertifikat.src = url;
+                gambarSertifikat.classList.remove('hidden');
+            }
+
+            unduhSertifikat.href = url;
+            unduhSertifikat.setAttribute('download', button.dataset.name || 'sertifikat');
+
+            modalSertifikat.showModal();
+        });
+    });
+
+    document.getElementById('tutup-sertifikat')?.addEventListener('click', function () {
+        modalSertifikat.close();
+        gambarSertifikat.removeAttribute('src');
+        pdfSertifikat.removeAttribute('src');
+    });
+
+    modalSertifikat?.addEventListener('click', function (event) {
+        if (event.target === modalSertifikat) {
+            modalSertifikat.close();
+            gambarSertifikat.removeAttribute('src');
+            pdfSertifikat.removeAttribute('src');
+        }
     });
 </script>
 @endpush

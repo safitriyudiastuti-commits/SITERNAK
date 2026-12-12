@@ -28,6 +28,7 @@ class DashboardController extends Controller
             ->where('store_id', $store->id)
             ->where('status', 'aktif')
             ->where('stok', '>', 0);
+
         $availableLivestockCount = (clone $availableLivestock)->count();
         $availableIndividualCount = (clone $availableLivestock)->where('mode', 'individual')->count();
         $availableBatchCount = (clone $availableLivestock)->where('mode', 'batch')->count();
@@ -35,9 +36,11 @@ class DashboardController extends Controller
         $products = LivestockProduct::query()
             ->where('store_id', $store->id)
             ->get();
+
         $almostExpiredProducts = $products
             ->filter(fn (LivestockProduct $product): bool => $product->status === 'hampir_kedaluwarsa')
             ->values();
+
         $lowStockProducts = $products
             ->filter(fn (LivestockProduct $product): bool => (float) $product->stok <= 10)
             ->values();
@@ -50,35 +53,50 @@ class DashboardController extends Controller
             ->with('commodityType')
             ->get();
 
+        // Menghitung sertifikat yang menunggu verifikasi
         $pendingContestCount = LivestockContestHistory::query()
             ->where('status', 'pending')
             ->whereHas('livestock', fn ($query) => $query->where('store_id', $store->id))
             ->count();
 
+        // Menghitung pesanan yang perlu dikonfirmasi
         $pendingOrderCount = Order::query()
             ->where('store_id', $store->id)
             ->where('status', 'menunggu_konfirmasi')
             ->count();
 
+        // Menghitung pendapatan bulan ini dan bulan sebelumnya
         $currentMonth = now()->startOfMonth();
         $previousMonth = $currentMonth->copy()->subMonthNoOverflow();
+
         $dailyIncome = $balances->netTotalsByCompletionDay(
             $store->id,
             $previousMonth->copy()->startOfMonth(),
             $currentMonth->copy()->addMonthNoOverflow()->startOfMonth()
         );
+
         $monthlyTotals = [];
+
         foreach ($dailyIncome as $dailyTotal) {
             $monthKey = Carbon::parse($dailyTotal->completion_day)->format('Y-m');
+
             $monthlyTotals[$monthKey] = ($monthlyTotals[$monthKey] ?? 0) + (int) $dailyTotal->net;
         }
+
         $currentIncome = $monthlyTotals[$currentMonth->format('Y-m')] ?? 0;
         $previousIncome = $monthlyTotals[$previousMonth->format('Y-m')] ?? 0;
+
         $previousMonthName = $previousMonth->locale('id')->translatedFormat('F');
+
         $incomeChangeNote = $previousIncome > 0
-            ? sprintf('%+d%% dari %s', (int) round(($currentIncome - $previousIncome) / $previousIncome * 100), $previousMonthName)
+            ? sprintf(
+                '%+d%% dari %s',
+                (int) round(($currentIncome - $previousIncome) / $previousIncome * 100),
+                $previousMonthName
+            )
             : 'Belum ada data bulan lalu';
 
+        // Data ringkasan dashboard
         $summary = [
             [
                 'label' => 'Pesanan perlu dikonfirmasi',
@@ -110,7 +128,9 @@ class DashboardController extends Controller
             ],
         ];
 
+        // Daftar tindakan yang perlu diperhatikan penjual
         $actions = [];
+
         if ($almostExpiredProducts->isNotEmpty()) {
             $actions[] = [
                 'title' => $almostExpiredProducts->count().' produk kedaluwarsa dalam 3 hari',
@@ -160,11 +180,36 @@ class DashboardController extends Controller
             ];
         }
 
-        $monthLabels = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
-        $chartMonths = collect(range(5, 0))->map(fn (int $offset): Carbon => $currentMonth->copy()->subMonthsNoOverflow($offset));
-        $maxMonthlyTotal = $chartMonths->map(fn (Carbon $month): int => $monthlyTotals[$month->format('Y-m')] ?? 0)->max() ?? 0;
-        $chart = $chartMonths->map(function (Carbon $month) use ($monthlyTotals, $maxMonthlyTotal, $monthLabels): array {
+        // Menyiapkan grafik pendapatan enam bulan
+        $monthLabels = [
+            1 => 'Jan',
+            2 => 'Feb',
+            3 => 'Mar',
+            4 => 'Apr',
+            5 => 'Mei',
+            6 => 'Jun',
+            7 => 'Jul',
+            8 => 'Agu',
+            9 => 'Sep',
+            10 => 'Okt',
+            11 => 'Nov',
+            12 => 'Des',
+        ];
+
+        $chartMonths = collect(range(5, 0))
+            ->map(fn (int $offset): Carbon => $currentMonth->copy()->subMonthsNoOverflow($offset));
+
+        $maxMonthlyTotal = $chartMonths
+            ->map(fn (Carbon $month): int => $monthlyTotals[$month->format('Y-m')] ?? 0)
+            ->max() ?? 0;
+
+        $chart = $chartMonths->map(function (Carbon $month) use (
+            $monthlyTotals,
+            $maxMonthlyTotal,
+            $monthLabels
+        ): array {
             $amount = $monthlyTotals[$month->format('Y-m')] ?? 0;
+
             $formattedAmount = $amount === 0
                 ? 'Rp 0'
                 : ($amount >= 1000000
@@ -174,10 +219,13 @@ class DashboardController extends Controller
             return [
                 'month' => $monthLabels[(int) $month->format('n')],
                 'amount' => $formattedAmount,
-                'height' => $maxMonthlyTotal > 0 ? max(4, (int) round($amount / $maxMonthlyTotal * 100)) : 4,
+                'height' => $maxMonthlyTotal > 0
+                    ? max(4, (int) round($amount / $maxMonthlyTotal * 100))
+                    : 4,
             ];
         })->all();
 
+        // Label status pesanan
         $statusLabels = [
             'menunggu_konfirmasi' => 'Menunggu konfirmasi',
             'dikonfirmasi' => 'Dikonfirmasi',
@@ -187,6 +235,7 @@ class DashboardController extends Controller
             'ditolak' => 'Ditolak',
             'dibatalkan' => 'Dibatalkan',
         ];
+
         $statusTones = [
             'menunggu_konfirmasi' => 'amber',
             'dikonfirmasi' => 'blue',
@@ -196,14 +245,25 @@ class DashboardController extends Controller
             'ditolak' => 'red',
             'dibatalkan' => 'red',
         ];
-        $paymentLabels = ['transfer_bank' => 'Transfer Bank', 'qris' => 'QRIS', 'cod' => 'COD'];
+
+        $paymentLabels = [
+            'transfer_bank' => 'Transfer Bank',
+            'qris' => 'QRIS',
+            'cod' => 'COD',
+        ];
+
+        // Mengambil lima pesanan terbaru
         $orders = Order::query()
             ->where('store_id', $store->id)
             ->with(['buyer', 'items'])
             ->latest()
             ->limit(5)
             ->get()
-            ->map(function (Order $order) use ($statusLabels, $statusTones, $paymentLabels): array {
+            ->map(function (Order $order) use (
+                $statusLabels,
+                $statusTones,
+                $paymentLabels
+            ): array {
                 $quantity = $order->items->count() > 1
                     ? $order->items->count().' barang'
                     : rtrim(rtrim(number_format((float) $order->jumlah, 2, '.', ''), '0'), '.').' '.($order->satuan ?? '');
@@ -232,7 +292,6 @@ class DashboardController extends Controller
             'almostExpiredProducts' => $almostExpiredProducts,
             'lowStockBatchLivestock' => $lowStockBatchLivestock,
             'lowStockProducts' => $lowStockProducts,
-            'pendingContestCount' => $pendingContestCount,
         ]);
     }
 }
