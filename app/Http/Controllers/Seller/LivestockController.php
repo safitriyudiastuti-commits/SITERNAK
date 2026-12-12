@@ -133,7 +133,7 @@ class LivestockController extends Controller
                 if ($certificate instanceof UploadedFile) {
                     $certificatePath = $certificate->store(
                         "livestock-contests/{$store->id}/{$livestock->id}",
-                        'private'
+                        'public'
                     );
                     if (! $certificatePath) {
                         throw new RuntimeException('Sertifikat kontes gagal disimpan.');
@@ -144,7 +144,7 @@ class LivestockController extends Controller
                         'certificate_path' => $certificatePath,
                         'certificate_original_name' => $certificate->getClientOriginalName(),
                         'certificate_mime_type' => $certificate->getMimeType() ?? 'application/octet-stream',
-                        'status' => 'pending',
+                        'status' => 'verified',
                     ]);
                 }
 
@@ -335,9 +335,12 @@ class LivestockController extends Controller
     private function deleteContestCertificateFiles(array $paths): void
     {
         foreach ($paths as $path) {
-            $disk = Storage::disk('private');
-            if ($disk->exists($path) && ! $disk->delete($path)) {
-                throw new RuntimeException("Sertifikat kontes {$path} gagal dihapus.");
+            foreach (['public', 'private'] as $diskName) {
+                $disk = Storage::disk($diskName);
+
+                if ($disk->exists($path) && ! $disk->delete($path)) {
+                    throw new RuntimeException("Sertifikat kontes {$path} gagal dihapus.");
+                }
             }
         }
     }

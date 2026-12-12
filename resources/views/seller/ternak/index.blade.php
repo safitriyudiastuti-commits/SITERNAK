@@ -166,13 +166,14 @@
                                 <td class="px-3 py-3">
                                     <span class="livestock-pill {{ $statusClass }}">{{ $statusLabel }}</span>
                                 </td>
-                                <td class="px-3 py-3">
-                                    @if ($hasEligibleContest && $item->contestHistories->contains('status', 'verified'))
-                                        <span class="livestock-pill bg-[#e0f3e7] text-[#247341]">Terverifikasi</span>
+                                <td>
+                                     @if ($hasEligibleContest && $item->contestHistories->isNotEmpty())
+                                        <span class="livestock-pill bg-[#e0f3e7] text-[#247341]">Ada prestasi</span>
                                     @else
                                         <span class="text-gray-400">—</span>
                                     @endif
                                 </td>
+                               
                                 <td class="px-3 py-3">
                                     <div class="flex justify-end gap-1.5">
                                         <a href="{{ route('seller.ternak.edit', $item->id) }}"

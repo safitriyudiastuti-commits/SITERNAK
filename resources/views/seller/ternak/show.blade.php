@@ -7,7 +7,8 @@
     $displayName = $item->nama_kode ?: $item->commodityType->name;
     $contestCategories = $item->commodityType->contest_categories ?? [];
     $hasEligibleContest = $item->mode === 'individual' && $contestCategories !== [];
-    $hasVerifiedContest = $hasEligibleContest && $item->contestHistories->contains('status', 'verified');
+    // Riwayat kontes langsung tampil ke pembeli (tanpa verifikasi admin), jadi cukup dilihat ada atau tidak.
+    $hasContest = $hasEligibleContest && $item->contestHistories->isNotEmpty();
     $pedigree = [
         'Nama induk betina' => $item->nama_induk_betina,
         'Ras induk betina' => $item->ras_induk_betina,
@@ -28,8 +29,8 @@
             </p>
             <h1 class="text-2xl font-bold text-gray-900">{{ $displayName }}</h1>
             <p class="mt-1 text-sm text-gray-500">{{ $item->commodityType->name }} · {{ $item->mode === 'individual' ? 'Individual' : 'Batch' }}</p>
-            @if ($hasVerifiedContest)
-                <span class="mt-2 inline-flex rounded-full bg-[#e0f3e7] px-2.5 py-1 text-[10px] font-semibold text-[#247341]">Terverifikasi</span>
+            @if ($hasContest)
+                <span class="mt-2 inline-flex rounded-full bg-[#e0f3e7] px-2.5 py-1 text-[10px] font-semibold text-[#247341]">Berprestasi</span>
             @endif
         </div>
         <a href="{{ route('seller.ternak.edit', $item->id) }}"
@@ -100,7 +101,7 @@
             <div class="flex items-center justify-between gap-3">
                 <div>
                     <h2 class="text-base font-bold text-gray-900">Riwayat prestasi kontes</h2>
-                    <p class="mt-1 text-xs text-gray-500">Sertifikat yang diunggah menunggu verifikasi.</p>
+                    <p class="mt-1 text-xs text-gray-500">Prestasi yang Anda isi langsung tampil ke pembeli. Keaslian sertifikat menjadi tanggung jawab peternak.</p>
                 </div>
                 <span class="rounded-full bg-[#f0f0ec] px-2.5 py-1 text-[10px] font-medium text-gray-600">Opsional</span>
             </div>
@@ -108,26 +109,11 @@
             @if ($item->contestHistories->isNotEmpty())
                 <div class="mt-4 space-y-3">
                     @foreach ($item->contestHistories as $history)
-                        @php
-                            $statusClasses = [
-                                'pending' => 'bg-[#fff1c9] text-[#a16207]',
-                                'verified' => 'bg-[#e0f3e7] text-[#247341]',
-                                'rejected' => 'bg-[#fee2e2] text-[#b91c1c]',
-                            ];
-                            $statusLabels = [
-                                'pending' => 'Menunggu verifikasi',
-                                'verified' => 'Terverifikasi',
-                                'rejected' => 'Ditolak',
-                            ];
-                        @endphp
                         <article class="rounded-lg border border-gray-200 bg-[#fafaf8] p-4">
                             <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                                 <div>
                                     <div class="flex flex-wrap items-center gap-2">
                                         <h3 class="text-sm font-semibold text-gray-900">{{ $history->contest_name }}</h3>
-                                        <span class="rounded-full px-2.5 py-1 text-[10px] font-medium {{ $statusClasses[$history->status] ?? 'bg-gray-100 text-gray-600' }}">
-                                            {{ $statusLabels[$history->status] ?? ucfirst($history->status) }}
-                                        </span>
                                     </div>
                                     <dl class="mt-2 grid gap-x-6 gap-y-1 text-xs text-gray-600 sm:grid-cols-2">
                                         <div><dt class="inline font-medium text-gray-700">Kategori:</dt> <dd class="inline">{{ $history->category }}</dd></div>
@@ -135,11 +121,6 @@
                                         <div><dt class="inline font-medium text-gray-700">Tanggal:</dt> <dd class="inline">{{ $history->contest_date->format('d M Y') }}</dd></div>
                                         <div><dt class="inline font-medium text-gray-700">Penyelenggara:</dt> <dd class="inline">{{ $history->organizer }}</dd></div>
                                     </dl>
-                                    @if ($history->status === 'rejected' && $history->rejection_reason)
-                                        <p class="mt-3 rounded-md bg-red-50 px-3 py-2 text-xs text-red-800">
-                                            <span class="font-semibold">Alasan penolakan:</span> {{ $history->rejection_reason }}
-                                        </p>
-                                    @endif
                                     <a href="{{ route('seller.ternak.kontes.sertifikat', [$item->id, $history->id]) }}"
                                        class="mt-3 inline-flex text-xs font-medium text-[#2d5a27] hover:underline">
                                         Lihat sertifikat: {{ $history->certificate_original_name }}
