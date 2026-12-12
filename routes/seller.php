@@ -1,17 +1,21 @@
 <?php
 
+use App\Http\Controllers\Seller\ChatController;
+use App\Http\Controllers\Seller\BalanceController;
 use App\Http\Controllers\Seller\ContestHistoryController;
 use App\Http\Controllers\Seller\DashboardController;
 use App\Http\Controllers\Seller\EarningController;
+use App\Http\Controllers\Seller\FeedbackController;
+use App\Http\Controllers\Seller\FinancialReportController;
 use App\Http\Controllers\Seller\LivestockController;
 use App\Http\Controllers\Seller\LivestockProductController;
 use App\Http\Controllers\Seller\OrderController;
+use App\Http\Controllers\Seller\PerformanceController;
 use App\Http\Controllers\Seller\ReviewController;
 use App\Http\Controllers\Seller\StoreApplicationController;
 use App\Http\Controllers\Seller\StoreProfileController;
 use App\Http\Controllers\Seller\StoreVerificationController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Seller\ChatController;
 
 Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () {
 
@@ -21,6 +25,13 @@ Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () 
 
     // Hanya untuk peternak yang sudah disetujui
     Route::middleware('seller.active')->group(function () {
+        Route::get('saldo', [BalanceController::class, 'index'])->name('saldo.index');
+        Route::post('saldo/tarik', [BalanceController::class, 'withdraw'])->name('saldo.tarik');
+        Route::get('laporan', [FinancialReportController::class, 'index'])->name('laporan.index');
+        Route::get('laporan/excel', [FinancialReportController::class, 'excel'])->name('laporan.excel');
+        Route::get('laporan/pdf', [FinancialReportController::class, 'pdf'])->name('laporan.pdf');
+        Route::get('feedback', [FeedbackController::class, 'index'])->name('feedback.index');
+        Route::get('performa', [PerformanceController::class, 'index'])->name('performa.index');
         Route::get('penghasilan', [EarningController::class, 'index'])->name('penghasilan.index');
         Route::get('penghasilan/ekspor', [EarningController::class, 'export'])->name('penghasilan.export');
         Route::get('penilaian', [ReviewController::class, 'index'])->name('penilaian.index');
@@ -34,6 +45,7 @@ Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () 
         Route::post('pesanan/{order}/reject', [OrderController::class, 'reject'])->whereNumber('order')->name('pesanan.reject');
         Route::post('pesanan/{order}/konfirmasi-cod', [OrderController::class, 'confirmCod'])->whereNumber('order')->name('pesanan.konfirmasi-cod');
         Route::post('pesanan/{order}/siapkan-pengiriman', [OrderController::class, 'prepareShipment'])->whereNumber('order')->name('pesanan.siapkan-pengiriman');
+        Route::post('pesanan/{order}/cancel', [OrderController::class, 'cancel'])->whereNumber('order')->name('pesanan.cancel');
 
         Route::get('hasil-ternak', [LivestockProductController::class, 'index'])->name('hasil-ternak.index');
         Route::get('hasil-ternak/create', [LivestockProductController::class, 'create'])->name('hasil-ternak.create');

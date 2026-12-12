@@ -27,13 +27,13 @@
             <p class="mt-1 text-sm text-gray-500">Ringkasan usaha {{ $store->name }}.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a href="#" class="inline-flex items-center gap-2 rounded-lg border border-[#2d5a27] px-4 py-2 text-sm font-medium text-[#2d5a27] hover:bg-[#eef3ea]">
+            <a href="{{ route('seller.hasil-ternak.create') }}" class="inline-flex items-center gap-2 rounded-lg border border-[#2d5a27] px-4 py-2 text-sm font-medium text-[#2d5a27] hover:bg-[#eef3ea]">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="h-4 w-4">
                     <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                 </svg>
                 Tambah Hasil Ternak
             </a>
-            <a href="#" class="inline-flex items-center gap-2 rounded-lg bg-[#2d5a27] px-4 py-2 text-sm font-medium text-white hover:bg-[#234a1f]">
+            <a href="{{ route('seller.ternak.create') }}" class="inline-flex items-center gap-2 rounded-lg bg-[#2d5a27] px-4 py-2 text-sm font-medium text-white hover:bg-[#234a1f]">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="h-4 w-4">
                     <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                 </svg>
@@ -117,8 +117,8 @@
                 <h2 class="font-semibold text-gray-900">Pesanan terbaru</h2>
                 <p class="mt-1 text-xs text-gray-500">Aktivitas pesanan terbaru di {{ $store->name }}</p>
             </div>
-            <a href="{{ route('seller.toko.profil') }}" class="text-xs font-semibold text-[#2d5a27] hover:underline">
-                Kelola toko
+            <a href="{{ route('seller.pesanan.index') }}" class="text-xs font-semibold text-[#2d5a27] hover:underline">
+                Lihat semua pesanan
             </a>
         </div>
         <div class="overflow-x-auto">
@@ -133,10 +133,12 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-gray-700">
-                    @foreach ($orders as $order)
+                    @forelse ($orders as $order)
                         <tr>
                             <td class="px-5 py-3">
-                                <p class="font-semibold text-gray-900">{{ $order['product'] }}</p>
+                                <a href="{{ route('seller.pesanan.show', $order['id']) }}" class="block rounded focus:outline-none focus:ring-2 focus:ring-[#2d5a27]/20">
+                                    <p class="font-semibold text-gray-900">{{ $order['product'] }}</p>
+                                </a>
                                 <p class="mt-1 text-[10px] text-gray-500">{{ $order['order_code'] }} · {{ $order['quantity'] }}</p>
                             </td>
                             <td class="px-4 py-3">
@@ -153,7 +155,9 @@
                             </td>
                             <td class="px-5 py-3 text-right font-semibold text-gray-900">{{ $order['total'] }}</td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr><td colspan="5" class="px-5 py-10 text-center text-sm text-gray-500">Belum ada pesanan</td></tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>

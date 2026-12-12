@@ -7,13 +7,16 @@ use App\Http\Controllers\Controller;
 use App\Models\Livestock;
 use App\Models\LivestockContestHistory;
 use App\Models\LivestockProduct;
+use App\Models\Order;
 use App\Models\Store;
+use App\Services\SellerBalanceService;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, SellerBalanceService $balances): View
     {
         $store = Store::with('owner')
             ->where('user_id', $request->user()->id)
@@ -52,19 +55,42 @@ class DashboardController extends Controller
             ->whereHas('livestock', fn ($query) => $query->where('store_id', $store->id))
             ->count();
 
-        // TODO: ganti setelah tabel orders ada
+        $pendingOrderCount = Order::query()
+            ->where('store_id', $store->id)
+            ->where('status', 'menunggu_konfirmasi')
+            ->count();
+
+        $currentMonth = now()->startOfMonth();
+        $previousMonth = $currentMonth->copy()->subMonthNoOverflow();
+        $dailyIncome = $balances->netTotalsByCompletionDay(
+            $store->id,
+            $previousMonth->copy()->startOfMonth(),
+            $currentMonth->copy()->addMonthNoOverflow()->startOfMonth()
+        );
+        $monthlyTotals = [];
+        foreach ($dailyIncome as $dailyTotal) {
+            $monthKey = Carbon::parse($dailyTotal->completion_day)->format('Y-m');
+            $monthlyTotals[$monthKey] = ($monthlyTotals[$monthKey] ?? 0) + (int) $dailyTotal->net;
+        }
+        $currentIncome = $monthlyTotals[$currentMonth->format('Y-m')] ?? 0;
+        $previousIncome = $monthlyTotals[$previousMonth->format('Y-m')] ?? 0;
+        $previousMonthName = $previousMonth->locale('id')->translatedFormat('F');
+        $incomeChangeNote = $previousIncome > 0
+            ? sprintf('%+d%% dari %s', (int) round(($currentIncome - $previousIncome) / $previousIncome * 100), $previousMonthName)
+            : 'Belum ada data bulan lalu';
+
         $summary = [
             [
                 'label' => 'Pesanan perlu dikonfirmasi',
-                'value' => '5 pesanan',
-                'note' => 'Segera periksa pesanan baru',
+                'value' => $pendingOrderCount.' pesanan',
+                'note' => $pendingOrderCount > 0 ? 'Segera periksa pesanan baru' : 'Tidak ada pesanan baru',
                 'tone' => 'amber',
                 'icon' => '!',
             ],
             [
-                'label' => 'Pendapatan September',
-                'value' => 'Rp 48.250.000',
-                'note' => '+12% dari Agustus',
+                'label' => 'Pendapatan '.$currentMonth->locale('id')->translatedFormat('F'),
+                'value' => 'Rp '.number_format($currentIncome, 0, ',', '.'),
+                'note' => $incomeChangeNote,
                 'tone' => 'green',
                 'icon' => 'Rp',
             ],
@@ -134,63 +160,67 @@ class DashboardController extends Controller
             ];
         }
 
-        // TODO: ganti setelah tabel orders ada
-        $chart = [
-            ['month' => 'Apr', 'amount' => 'Rp 31 jt', 'height' => 46],
-            ['month' => 'Mei', 'amount' => 'Rp 42 jt', 'height' => 62],
-            ['month' => 'Jun', 'amount' => 'Rp 39 jt', 'height' => 57],
-            ['month' => 'Jul', 'amount' => 'Rp 53 jt', 'height' => 78],
-            ['month' => 'Agu', 'amount' => 'Rp 44 jt', 'height' => 65],
-            ['month' => 'Sep', 'amount' => 'Rp 48 jt', 'height' => 71],
-        ];
+        $monthLabels = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
+        $chartMonths = collect(range(5, 0))->map(fn (int $offset): Carbon => $currentMonth->copy()->subMonthsNoOverflow($offset));
+        $maxMonthlyTotal = $chartMonths->map(fn (Carbon $month): int => $monthlyTotals[$month->format('Y-m')] ?? 0)->max() ?? 0;
+        $chart = $chartMonths->map(function (Carbon $month) use ($monthlyTotals, $maxMonthlyTotal, $monthLabels): array {
+            $amount = $monthlyTotals[$month->format('Y-m')] ?? 0;
+            $formattedAmount = $amount === 0
+                ? 'Rp 0'
+                : ($amount >= 1000000
+                    ? 'Rp '.number_format((int) round($amount / 1000000)).' jt'
+                    : 'Rp '.number_format((int) round($amount / 1000)).' rb');
 
-        // TODO: ganti setelah tabel orders ada
-        $orders = [
-            [
-                'product' => 'Sapi Limousin Jantan Super',
-                'order_code' => '#ORD-2026-09151',
-                'quantity' => '1 ekor',
-                'buyer' => 'Budi Santoso',
-                'location' => 'Banyuwangi, Jawa Timur',
-                'method' => 'COD',
-                'status' => 'Menunggu konfirmasi',
-                'tone' => 'amber',
-                'total' => 'Rp 24.500.000',
-            ],
-            [
-                'product' => 'Ayam Kampung Organik',
-                'order_code' => '#ORD-2026-09149',
-                'quantity' => '20 ekor',
-                'buyer' => 'Siti Wulandari',
-                'location' => 'Surabaya, Jawa Timur',
-                'method' => 'QRIS',
-                'status' => 'Menunggu konfirmasi',
-                'tone' => 'amber',
-                'total' => 'Rp 1.700.000',
-            ],
-            [
-                'product' => 'Bibit Sapi Segar Murni',
-                'order_code' => '#ORD-2026-09130',
-                'quantity' => '12 liter',
-                'buyer' => 'Dewi Lestari',
-                'location' => 'Banyuwangi, Jawa Timur',
-                'method' => 'QRIS',
-                'status' => 'Dikonfirmasi',
-                'tone' => 'blue',
-                'total' => 'Rp 218.000',
-            ],
-            [
-                'product' => 'Telur Ayam Ras Segar',
-                'order_code' => '#ORD-2026-09115',
-                'quantity' => '5 kapsul',
-                'buyer' => 'Andi Pratama',
-                'location' => 'Jember, Jawa Timur',
-                'method' => 'Transfer Bank',
-                'status' => 'Lunas',
-                'tone' => 'green',
-                'total' => 'Rp 270.000',
-            ],
+            return [
+                'month' => $monthLabels[(int) $month->format('n')],
+                'amount' => $formattedAmount,
+                'height' => $maxMonthlyTotal > 0 ? max(4, (int) round($amount / $maxMonthlyTotal * 100)) : 4,
+            ];
+        })->all();
+
+        $statusLabels = [
+            'menunggu_konfirmasi' => 'Menunggu konfirmasi',
+            'dikonfirmasi' => 'Dikonfirmasi',
+            'diproses' => 'Diproses',
+            'dikirim' => 'Dikirim',
+            'selesai' => 'Selesai',
+            'ditolak' => 'Ditolak',
+            'dibatalkan' => 'Dibatalkan',
         ];
+        $statusTones = [
+            'menunggu_konfirmasi' => 'amber',
+            'dikonfirmasi' => 'blue',
+            'diproses' => 'blue',
+            'dikirim' => 'blue',
+            'selesai' => 'green',
+            'ditolak' => 'red',
+            'dibatalkan' => 'red',
+        ];
+        $paymentLabels = ['transfer_bank' => 'Transfer Bank', 'qris' => 'QRIS', 'cod' => 'COD'];
+        $orders = Order::query()
+            ->where('store_id', $store->id)
+            ->with(['buyer', 'items'])
+            ->latest()
+            ->limit(5)
+            ->get()
+            ->map(function (Order $order) use ($statusLabels, $statusTones, $paymentLabels): array {
+                $quantity = $order->items->count() > 1
+                    ? $order->items->count().' barang'
+                    : rtrim(rtrim(number_format((float) $order->jumlah, 2, '.', ''), '0'), '.').' '.($order->satuan ?? '');
+
+                return [
+                    'id' => $order->id,
+                    'product' => $order->nama_item,
+                    'order_code' => $order->nomor_order,
+                    'quantity' => trim($quantity),
+                    'buyer' => $order->buyer?->name ?? 'Pembeli',
+                    'location' => trim($order->kota_kabupaten_penerima.', '.$order->provinsi_penerima, ', '),
+                    'method' => $paymentLabels[$order->metode_bayar] ?? $order->metode_bayar,
+                    'status' => $statusLabels[$order->status] ?? ucfirst($order->status),
+                    'tone' => $statusTones[$order->status] ?? 'blue',
+                    'total' => 'Rp '.number_format((int) round((float) $order->total_harga), 0, ',', '.'),
+                ];
+            });
 
         return view('seller.dasbor.index', [
             'store' => $store,

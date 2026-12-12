@@ -18,7 +18,7 @@ class StoreApplicationController extends Controller
         $userId = $request->user()->id;
 
         if ($this->punyaTokoAktif($userId)) {
-            return redirect()->route('seller.toko.profil');
+            return redirect()->route('seller.dasbor');
         }
 
         // Pengajuan terbaru (bisa menunggu / ditolak)
@@ -32,7 +32,7 @@ class StoreApplicationController extends Controller
         $user = $request->user();
 
         if ($this->punyaTokoAktif($user->id)) {
-            return redirect()->route('seller.toko.profil');
+            return redirect()->route('seller.dasbor');
         }
 
         $menunggu = Store::where('user_id', $user->id)

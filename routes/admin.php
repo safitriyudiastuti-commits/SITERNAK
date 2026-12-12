@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\PaymentVerificationController;
 use App\Http\Controllers\Admin\CommodityTypeController;
 use App\Http\Controllers\Admin\FinanceRankingController;
+use App\Http\Controllers\Admin\WithdrawalController;
 
 /*
 |--------------------------------------------------------------------------
@@ -17,6 +18,9 @@ use App\Http\Controllers\Admin\FinanceRankingController;
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     // Prototipe tidak punya dasbor admin, jadi halaman awal admin = verifikasi peternak.
     Route::redirect('/', '/admin/verifikasi-toko')->name('dashboard');
+
+    Route::get('/penarikan', [WithdrawalController::class, 'index'])->name('penarikan.index');
+    Route::post('/penarikan/{withdrawal}/status', [WithdrawalController::class, 'update'])->name('penarikan.update');
 
     // UC-18 Verifikasi pengajuan toko peternak
     Route::prefix('verifikasi-toko')->name('verifikasi-toko.')->group(function () {

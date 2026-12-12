@@ -100,17 +100,17 @@
         [
             'title' => 'KINERJA',
             'items' => [
-                ['label' => 'Performa Toko', 'href' => '#', 'icon' => 'M4 19V5M4 19h17M8 15l4-4 3 2 5-6'],
+                ['label' => 'Performa Toko', 'href' => route('seller.performa.index'), 'route' => 'seller.performa.*', 'icon' => 'M4 19V5M4 19h17M8 15l4-4 3 2 5-6'],
                 ['label' => 'Penilaian Toko', 'href' => route('seller.penilaian.index'), 'route' => 'seller.penilaian.*', 'icon' => 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z'],
-                ['label' => 'Feedback', 'href' => '#', 'icon' => 'M4 5h16v12H9l-5 4zM8 9h8M8 13h5'],
+                ['label' => 'Feedback', 'href' => route('seller.feedback.index'), 'route' => 'seller.feedback.*', 'icon' => 'M4 5h16v12H9l-5 4zM8 9h8M8 13h5'],
             ],
         ],
         [
             'title' => 'KEUANGAN',
             'items' => [
                 ['label' => 'Penghasilan Saya', 'href' => route('seller.penghasilan.index'), 'route' => 'seller.penghasilan.*', 'icon' => 'M12 2v20M17 6.5c0-1.7-2.2-3-5-3S7 4.8 7 6.5 9.2 9 12 9s5 1.3 5 3-2.2 3-5 3-5 1.3-5 3 2.2 3 5 3 5-1.3 5-3'],
-                ['label' => 'Saldo Penjual', 'href' => '#', 'icon' => 'M3 7h18v13H3zM3 7l2-4h14l2 4M16 13h5'],
-                ['label' => 'Laporan Keuangan', 'href' => '#', 'icon' => 'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5'],
+                ['label' => 'Saldo Penjual', 'href' => route('seller.saldo.index'), 'route' => 'seller.saldo.*', 'icon' => 'M3 7h18v13H3zM3 7l2-4h14l2 4M16 13h5'],
+                ['label' => 'Laporan Keuangan', 'href' => route('seller.laporan.index'), 'route' => 'seller.laporan.*', 'icon' => 'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5'],
             ],
         ],
         [
