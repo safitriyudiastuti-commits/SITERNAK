@@ -39,13 +39,36 @@ Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () 
             ->whereNumber('review')
             ->name('penilaian.reply');
 
+        // Pesanan peternak
         Route::get('pesanan', [OrderController::class, 'index'])->name('pesanan.index');
-        Route::get('pesanan/{order}', [OrderController::class, 'show'])->whereNumber('order')->name('pesanan.show');
-        Route::post('pesanan/{order}/confirm', [OrderController::class, 'confirm'])->whereNumber('order')->name('pesanan.confirm');
-        Route::post('pesanan/{order}/reject', [OrderController::class, 'reject'])->whereNumber('order')->name('pesanan.reject');
-        Route::post('pesanan/{order}/konfirmasi-cod', [OrderController::class, 'confirmCod'])->whereNumber('order')->name('pesanan.konfirmasi-cod');
-        Route::post('pesanan/{order}/siapkan-pengiriman', [OrderController::class, 'prepareShipment'])->whereNumber('order')->name('pesanan.siapkan-pengiriman');
-        Route::post('pesanan/{order}/cancel', [OrderController::class, 'cancel'])->whereNumber('order')->name('pesanan.cancel');
+        Route::get('pesanan/{order}', [OrderController::class, 'show'])
+            ->whereNumber('order')
+            ->name('pesanan.show');
+
+        Route::post('pesanan/{order}/confirm', [OrderController::class, 'confirm'])
+            ->whereNumber('order')
+            ->name('pesanan.confirm');
+
+        Route::post('pesanan/{order}/reject', [OrderController::class, 'reject'])
+            ->whereNumber('order')
+            ->name('pesanan.reject');
+
+        Route::post('pesanan/{order}/konfirmasi-cod', [OrderController::class, 'confirmCod'])
+            ->whereNumber('order')
+            ->name('pesanan.konfirmasi-cod');
+
+        Route::post('pesanan/{order}/siapkan-pengiriman', [OrderController::class, 'prepareShipment'])
+            ->whereNumber('order')
+            ->name('pesanan.siapkan-pengiriman');
+
+        // Peternak menandai pesanan yang sudah dikirim kepada pembeli
+        Route::post('pesanan/{order}/tandai-dikirim', [OrderController::class, 'markShipped'])
+            ->whereNumber('order')
+            ->name('pesanan.tandai-dikirim');
+
+        Route::post('pesanan/{order}/cancel', [OrderController::class, 'cancel'])
+            ->whereNumber('order')
+            ->name('pesanan.cancel');
 
         Route::get('hasil-ternak', [LivestockProductController::class, 'index'])->name('hasil-ternak.index');
         Route::get('hasil-ternak/create', [LivestockProductController::class, 'create'])->name('hasil-ternak.create');
@@ -66,6 +89,7 @@ Route::middleware('auth')->prefix('seller')->name('seller.')->group(function () 
         Route::post('ternak/{livestock}/kontes', [ContestHistoryController::class, 'store'])->name('ternak.kontes.store');
         Route::delete('ternak/{livestock}/kontes/{history}', [ContestHistoryController::class, 'destroy'])->name('ternak.kontes.destroy');
         Route::get('ternak/{livestock}/kontes/{history}/sertifikat', [ContestHistoryController::class, 'certificate'])->name('ternak.kontes.sertifikat');
+
         Route::get('dasbor', [DashboardController::class, 'index'])->name('dasbor');
         Route::get('toko/profil', [StoreProfileController::class, 'edit'])->name('toko.profil');
         Route::put('toko/profil', [StoreProfileController::class, 'update'])->name('toko.profil.update');

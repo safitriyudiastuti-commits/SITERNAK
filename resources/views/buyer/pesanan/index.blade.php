@@ -27,9 +27,11 @@
         $filters = [
             '' => 'Semua',
             'menunggu_konfirmasi' => 'Menunggu Konfirmasi',
+            'dikonfirmasi' => 'Dikonfirmasi',
             'diproses' => 'Diproses',
             'dikirim' => 'Dikirim',
             'selesai' => 'Selesai',
+            'ditolak' => 'Ditolak',
             'dibatalkan' => 'Dibatalkan',
         ];
     @endphp

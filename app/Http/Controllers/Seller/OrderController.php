@@ -42,31 +42,60 @@ class OrderController extends Controller
     public function index(Request $request): View
     {
         $store = $this->activeStore($request);
+
         $terminalStatuses = ['selesai', 'ditolak', 'dibatalkan'];
-        $scopedOrders = Order::query()->where('store_id', $store->id);
+
+        $scopedOrders = Order::query()
+            ->where('store_id', $store->id);
+
         $counts = [
             'semua' => (clone $scopedOrders)->count(),
+
             'menunggu_konfirmasi' => (clone $scopedOrders)
                 ->where('status', 'menunggu_konfirmasi')
                 ->count(),
+
             'dikonfirmasi' => (clone $scopedOrders)
                 ->where('status', 'dikonfirmasi')
                 ->where('status_bayar', 'belum')
                 ->count(),
+
+            'diproses' => (clone $scopedOrders)
+                ->where('status', 'diproses')
+                ->count(),
+
+            'dikirim' => (clone $scopedOrders)
+                ->where('status', 'dikirim')
+                ->count(),
+
             'menunggu_verifikasi_bayar' => (clone $scopedOrders)
                 ->where('status_bayar', 'menunggu_verifikasi')
                 ->whereNotIn('status', $terminalStatuses)
                 ->count(),
+
             'lunas' => (clone $scopedOrders)
                 ->where('status_bayar', 'sah')
                 ->whereNotIn('status', $terminalStatuses)
                 ->count(),
+
             'selesai' => (clone $scopedOrders)
                 ->where('status', 'selesai')
                 ->count(),
+
+            'ditolak' => (clone $scopedOrders)
+                ->where('status', 'ditolak')
+                ->count(),
+
+            'dibatalkan' => (clone $scopedOrders)
+                ->where('status', 'dibatalkan')
+                ->count(),
         ];
+
         $tab = $request->query('tab');
-        $tab = is_string($tab) && array_key_exists($tab, $counts) ? $tab : 'semua';
+
+        $tab = is_string($tab) && array_key_exists($tab, $counts)
+            ? $tab
+            : 'semua';
 
         $query = (clone $scopedOrders)
             ->with([
@@ -78,29 +107,46 @@ class OrderController extends Controller
 
         match ($tab) {
             'menunggu_konfirmasi' => $query->where('status', 'menunggu_konfirmasi'),
+
             'dikonfirmasi' => $query
                 ->where('status', 'dikonfirmasi')
                 ->where('status_bayar', 'belum'),
+
+            'diproses' => $query->where('status', 'diproses'),
+
+            'dikirim' => $query->where('status', 'dikirim'),
+
             'menunggu_verifikasi_bayar' => $query
                 ->where('status_bayar', 'menunggu_verifikasi')
                 ->whereNotIn('status', $terminalStatuses),
+
             'lunas' => $query
                 ->where('status_bayar', 'sah')
                 ->whereNotIn('status', $terminalStatuses),
+
             'selesai' => $query->where('status', 'selesai'),
+
+            'ditolak' => $query->where('status', 'ditolak'),
+
+            'dibatalkan' => $query->where('status', 'dibatalkan'),
+
             default => null,
         };
 
         $orders = $query->paginate(10)->appends(['tab' => $tab]);
+
         $normalizeCity = static function (?string $city): string {
             $city = mb_strtolower(trim((string) $city));
             $city = preg_replace('/^(kota|kabupaten|kab\.?)\s+/u', '', $city) ?? $city;
 
             return trim($city);
         };
+
         $storeCity = $normalizeCity($store->city);
+
         $orders->getCollection()->each(function (Order $order) use ($normalizeCity, $storeCity): void {
             $recipientCity = $normalizeCity($order->kota_kabupaten_penerima);
+
             $order->setAttribute(
                 'cod_same_city',
                 $order->metode_bayar === 'cod'
@@ -122,9 +168,15 @@ class OrderController extends Controller
     public function show(Request $request, int $order): View
     {
         $store = $this->activeStore($request);
+
         $order = Order::query()
             ->where('store_id', $store->id)
-            ->with(['buyer', 'livestock', 'livestockProduct.commodityType', 'statusHistories.actor'])
+            ->with([
+                'buyer',
+                'livestock',
+                'livestockProduct.commodityType',
+                'statusHistories.actor',
+            ])
             ->findOrFail($order);
 
         return view('seller.pesanan.show', [
@@ -245,6 +297,42 @@ class OrderController extends Controller
             ->with('success', 'Pesanan berhasil disiapkan untuk pengiriman.');
     }
 
+    public function markShipped(Request $request, int $order): RedirectResponse
+    {
+        $store = $this->activeStore($request);
+
+        $orderId = DB::transaction(function () use ($request, $store, $order): int {
+            $order = Order::query()
+                ->where('store_id', $store->id)
+                ->lockForUpdate()
+                ->findOrFail($order);
+
+            if ($order->status !== 'diproses' || $order->status_bayar !== 'sah') {
+                throw ValidationException::withMessages([
+                    'status' => 'Pesanan hanya dapat ditandai dikirim setelah diproses dan pembayarannya sah.',
+                ]);
+            }
+
+            $order->update([
+                'status' => 'dikirim',
+            ]);
+
+            OrderStatusHistory::create([
+                'order_id' => $order->id,
+                'actor_id' => $request->user()->id,
+                'status' => 'dikirim',
+                'keterangan' => 'Peternak menandai pesanan telah dikirim kepada pembeli.',
+                'created_at' => now(),
+            ]);
+
+            return $order->id;
+        });
+
+        return redirect()
+            ->route('seller.pesanan.show', $orderId)
+            ->with('success', 'Pesanan berhasil ditandai sudah dikirim.');
+    }
+
     public function cancel(Request $request, int $order): RedirectResponse
     {
         $data = $request->validate([
@@ -278,6 +366,7 @@ class OrderController extends Controller
             }
 
             app(OrderStockService::class)->restore($order);
+
             $order->update(['status' => 'dibatalkan']);
 
             OrderStatusHistory::create([
@@ -327,6 +416,7 @@ class OrderController extends Controller
             }
 
             $changes = ['status' => $status];
+
             if ($rejectionReason !== null) {
                 $changes['alasan_penolakan'] = $rejectionReason;
             }
