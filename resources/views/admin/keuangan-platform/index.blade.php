@@ -170,10 +170,10 @@
 
     <div class="kp-notice">
         <strong>Informasi perhitungan keuangan</strong>
-        Estimasi biaya platform dihitung sebesar {{ $feePercent }}%
-        dari total harga pesanan yang telah selesai, mengikuti perhitungan
-        penghasilan penjual. Nilai ini belum menunjukkan uang yang telah
-        diterima platform karena pencatatan setoran belum tersedia.
+        Pendapatan platform berasal dari biaya layanan sebesar Rp2.500
+        yang dibayarkan oleh pembeli pada setiap pesanan. Perhitungan hanya
+        mencakup pesanan yang telah selesai. Nilai ini belum menunjukkan
+        uang yang telah diterima platform karena pencatatan setoran belum tersedia.
     </div>
 
     <div class="kp-cards">
@@ -198,12 +198,12 @@
         </div>
 
         <div class="kp-card">
-            <div class="kp-card-label">Estimasi Biaya Platform</div>
+            <div class="kp-card-label">Estimasi Pendapatan Platform</div>
             <div class="kp-card-value">
                 Rp{{ number_format($totalPlatformFee, 0, ',', '.') }}
             </div>
             <div class="kp-card-info">
-                Perhitungan {{ $feePercent }}% dari total harga pesanan
+                Berasal dari biaya layanan yang dibayarkan pembeli
             </div>
         </div>
     </div>
@@ -251,7 +251,7 @@
 
                             <td class="kp-amount">
                                 Rp{{ number_format(
-                                    round((float) $order->total_harga * $feePercent / 100),
+                                    (float) $order->service_fee,
                                     0,
                                     ',',
                                     '.'

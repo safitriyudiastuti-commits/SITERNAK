@@ -28,7 +28,11 @@
 
         <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan penghasilan">
             <article class="rounded-xl border border-gray-200 bg-white p-4"><p class="text-xs text-gray-600">Pendapatan kotor</p><p class="mt-2 text-xl font-bold text-gray-900">{{ $rupiah($summary['gross']) }}</p><p class="text-xs text-gray-500">{{ $summary['count'] }} pesanan selesai</p></article>
-            <article class="rounded-xl border border-gray-200 bg-white p-4"><p class="text-xs text-gray-600">Biaya layanan platform</p><p class="mt-2 text-xl font-bold text-gray-900">{{ $rupiah($summary['fee']) }}</p><p class="text-xs text-red-700">{{ rtrim(rtrim(number_format($feePercent, 2, ',', '.'), '0'), ',') }}% dari pendapatan kotor</p></article>
+            <article class="rounded-xl border border-gray-200 bg-white p-4">
+                <p class="text-xs text-gray-600">Potongan komisi</p>
+                <p class="mt-2 text-xl font-bold text-gray-900">{{ $rupiah($summary['fee']) }}</p>
+                <p class="text-xs text-green-700">Tidak ada potongan komisi</p>
+            </article>
             <article class="rounded-xl border border-gray-200 bg-white p-4"><p class="text-xs text-gray-600">Pendapatan bersih</p><p class="mt-2 text-xl font-bold text-gray-900">{{ $rupiah($summary['net']) }}</p>@if ($changePercent !== null)<p class="text-xs text-green-700">{{ $changePercent >= 0 ? '+' : '' }}{{ $changePercent }}% dari {{ $month->copy()->subMonthNoOverflow()->translatedFormat('F') }}</p>@endif</article>
             <article class="rounded-xl border border-gray-200 bg-white p-4"><p class="text-xs text-gray-600">Pesanan selesai</p><p class="mt-2 text-xl font-bold text-gray-900">{{ $summary['count'] }} pesanan</p>@if ($summary['count'] > 0)<p class="text-xs text-gray-500">Rata-rata {{ $rupiah($summary['average']) }}</p>@endif</article>
         </section>
@@ -50,7 +54,7 @@
             <h2 class="mb-3 text-lg font-semibold text-gray-900">Rincian per pesanan</h2>
             <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white">
                 <table class="w-full min-w-[850px] text-left text-xs">
-                    <thead class="bg-gray-50 text-gray-600"><tr><th class="px-3 py-3 font-medium">Pesanan</th><th class="px-3 py-3 font-medium">Tanggal</th><th class="px-3 py-3 font-medium">Kotor</th><th class="px-3 py-3 font-medium">Biaya platform</th><th class="px-3 py-3 font-medium">Bersih</th><th class="px-3 py-3 font-medium">Status</th></tr></thead>
+                    <thead class="bg-gray-50 text-gray-600"><tr><th class="px-3 py-3 font-medium">Pesanan</th><th class="px-3 py-3 font-medium">Tanggal</th><th class="px-3 py-3 font-medium">Kotor</th><th class="px-3 py-3 font-medium">Potongan komisi</th><th class="px-3 py-3 font-medium">Bersih</th><th class="px-3 py-3 font-medium">Status</th></tr></thead>
                     <tbody class="divide-y divide-gray-100">
                     @forelse ($orders as $order)
                         <tr><td class="px-3 py-3"><a class="font-semibold text-gray-900 hover:text-green-800" href="{{ route('seller.pesanan.show', $order->id) }}">#{{ $order->nomor_order }}</a><span class="mt-1 block text-gray-500">{{ $order->nama_item }}</span></td><td class="px-3 py-3 whitespace-nowrap">{{ $order->completed_at->translatedFormat('d M Y') }}</td><td class="px-3 py-3 whitespace-nowrap font-medium text-green-900">{{ $rupiah($order->gross) }}</td><td class="px-3 py-3 whitespace-nowrap">{{ $rupiah($order->fee) }}</td><td class="px-3 py-3 whitespace-nowrap font-medium text-green-900">{{ $rupiah($order->net) }}</td><td class="px-3 py-3">@php($paymentLabel = ['sah' => 'Lunas', 'menunggu_verifikasi' => 'Menunggu verifikasi', 'belum' => 'Belum lunas'][$order->status_bayar] ?? $order->status_bayar)<span class="rounded-full bg-green-100 px-2 py-1 text-[10px] font-medium text-green-800">{{ $paymentLabel }}</span></td></tr>

@@ -19,7 +19,12 @@ class EarningController extends Controller
         $month = $this->selectedMonth($request->query('bulan'));
         $orders = $this->completedOrders($store->id, $month);
         $previousMonth = $this->completedOrders($store->id, $month->copy()->subMonthNoOverflow());
+        /*
         $feePercent = (float) config('siternak.platform_fee_percent', 3);
+        */
+
+        // Tidak ada potongan komisi untuk penjual.
+        $feePercent = 0;
         $summary = $this->summarize($orders, $feePercent);
         $previousSummary = $this->summarize($previousMonth, $feePercent);
         $weekly = [0, 0, 0, 0];
@@ -50,7 +55,12 @@ class EarningController extends Controller
         $store = $this->activeStore($request);
         $month = $this->selectedMonth($request->query('bulan'));
         $orders = $this->completedOrders($store->id, $month);
+        /*
         $feePercent = (float) config('siternak.platform_fee_percent', 3);
+        */
+
+        // Tidak ada potongan komisi untuk penjual.
+        $feePercent = 0;
         $escape = static fn (?string $value): string => preg_match('/^[=+\-@]/u', (string) $value)
             ? "'".$value
             : (string) $value;
@@ -63,11 +73,15 @@ class EarningController extends Controller
         return response()->streamDownload(function () use ($orders, $feePercent, $escape, $paymentLabels): void {
             $output = fopen('php://output', 'w');
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['Nomor Pesanan', 'Item', 'Tanggal Selesai', 'Kotor', 'Biaya Platform', 'Bersih', 'Status Bayar']);
+            fputcsv($output, ['Nomor Pesanan', 'Item', 'Tanggal Selesai', 'Pendapatan Kotor', 'Potongan Komisi', 'Pendapatan Bersih', 'Status Bayar']);
 
             foreach ($orders as $order) {
-                $gross = (int) round((float) $order->total_harga);
+                $gross = (int) round((float) $order->subtotal_harga);
+                /*
                 $fee = (int) round($gross * $feePercent / 100);
+                */
+
+                $fee = 0;
                 fputcsv($output, [
                     $escape($order->nomor_order),
                     $escape($order->nama_item),
@@ -105,7 +119,7 @@ class EarningController extends Controller
             ->get()
             ->map(function ($order): object {
                 $order->completed_at = Carbon::parse($order->completed_at);
-                $order->gross = (int) round((float) $order->total_harga);
+                $order->gross = (int) round((float) $order->subtotal_harga);
 
                 return $order;
             });
@@ -116,8 +130,13 @@ class EarningController extends Controller
         $summary = ['gross' => 0, 'fee' => 0, 'net' => 0, 'count' => 0];
 
         foreach ($orders as $order) {
-            $gross = (int) round((float) $order->total_harga);
+            $gross = (int) round((float) $order->subtotal_harga);
+            /*
             $fee = (int) round($gross * $feePercent / 100);
+            */
+
+            // Komisi penjual saat ini dinonaktifkan.
+            $fee = 0;
             $summary['gross'] += $gross;
             $summary['fee'] += $fee;
             $summary['net'] += $gross - $fee;
