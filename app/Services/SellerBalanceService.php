@@ -30,13 +30,25 @@ class SellerBalanceService
                 ->whereRaw('DATE('.$dateExpression.') < ?', [...$completionDate->getBindings(), $month->copy()->addMonthNoOverflow()->startOfMonth()->toDateString()]);
         }
 
+        /*
         $feePercent = (float) config('siternak.platform_fee_percent', 3);
+        */
 
-        return $query->orderByDesc('completed_at')->get()->map(function (object $order) use ($feePercent): object {
+        return $query->orderByDesc('completed_at')->get()->map(function (object $order): object {
             $order->completed_at = Carbon::parse($order->completed_at);
-            $order->gross = (int) round((float) $order->total_harga);
+
+            // Penghasilan penjual hanya dari harga barang.
+            $order->gross = (int) round((float) $order->subtotal_harga);
+
+            /*
+            // Perhitungan potongan komisi 3% sebelumnya.
             $order->fee = (int) round($order->gross * $feePercent / 100);
             $order->net = $order->gross - $order->fee;
+            */
+
+            // Saat ini tidak ada potongan komisi untuk penjual.
+            $order->fee = 0;
+            $order->net = $order->gross;
 
             return $order;
         });
@@ -78,16 +90,26 @@ class SellerBalanceService
             ->orderByDesc('id')
             ->limit(1);
         $completedOrders = DB::table('orders')
-            ->select('orders.total_harga')
+            ->select('orders.subtotal_harga')
             ->selectRaw('COALESCE(('.$completionDate->toSql().'), orders.updated_at) as completed_at', $completionDate->getBindings())
             ->where('orders.store_id', $storeId)
             ->where('orders.status', 'selesai');
+
+        /*
         $feePercent = (float) config('siternak.platform_fee_percent', 3);
+        */
 
         return DB::query()
             ->fromSub($completedOrders, 'completed_orders')
             ->selectRaw('DATE(completed_at) as completion_day')
+
+            /*
+            // Perhitungan penghasilan setelah potongan komisi 3%.
             ->selectRaw('SUM(ROUND(total_harga, 0) - ROUND(ROUND(total_harga, 0) * ? / 100, 0)) as net', [$feePercent])
+            */
+
+            // Penghasilan penjual tanpa potongan komisi.
+            ->selectRaw('SUM(ROUND(subtotal_harga, 0)) as net')
             ->whereRaw('DATE(completed_at) >= ?', [$from->toDateString()])
             ->whereRaw('DATE(completed_at) < ?', [$to->toDateString()])
             ->groupByRaw('DATE(completed_at)')
