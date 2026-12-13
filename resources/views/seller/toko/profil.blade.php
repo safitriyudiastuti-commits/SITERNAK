@@ -71,22 +71,36 @@
                           class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-[#2d5a27]">{{ old('address', $store->address) }}</textarea>
             </label>
 
+            <div>
+                <p class="text-sm font-medium">Lokasi toko</p>
+                <p class="mt-1 mb-2 text-sm text-gray-500">Pilih atau perbarui titik lokasi toko pada peta.</p>
+                <x-location-picker :latitude="$store->latitude" :longitude="$store->longitude" />
+                @error('latitude') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                @error('longitude') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+            </div>
+
             {{-- Jam operasional --}}
             <div>
                 <p class="text-sm font-medium mb-2">Jam operasional</p>
-                <div class="grid md:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                     @foreach ($groups as $g => $label)
-                        <div class="rounded-lg border border-gray-200 p-3 text-sm space-y-2">
+                        <div class="min-w-0 rounded-lg border border-gray-200 p-3 text-sm space-y-3" data-hours-card>
                             <p class="font-medium">{{ $label }}</p>
-                            <div class="flex items-center gap-2">
-                                <input type="time" name="hours[{{ $g }}][open]" value="{{ old("hours.$g.open", $hours[$g]['open']) }}"
-                                       class="w-full border border-gray-300 rounded-lg px-2 py-1">
-                                <span>–</span>
-                                <input type="time" name="hours[{{ $g }}][close]" value="{{ old("hours.$g.close", $hours[$g]['close']) }}"
-                                       class="w-full border border-gray-300 rounded-lg px-2 py-1">
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="block min-w-0 text-xs text-gray-500">Buka
+                                    <input type="time" name="hours[{{ $g }}][open]" value="{{ old("hours.$g.open", $hours[$g]['open']) }}"
+                                           @disabled(old("hours.$g.closed", $hours[$g]['closed']))
+                                           class="mt-1 w-full min-w-0 rounded-lg border border-gray-300 px-2 py-1.5 text-sm text-gray-800 focus:border-[#2d5a27] focus:outline-none focus:ring-2 focus:ring-[#2d5a27]/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 disabled:opacity-60">
+                                </label>
+                                <label class="block min-w-0 text-xs text-gray-500">Tutup
+                                    <input type="time" name="hours[{{ $g }}][close]" value="{{ old("hours.$g.close", $hours[$g]['close']) }}"
+                                           @disabled(old("hours.$g.closed", $hours[$g]['closed']))
+                                           class="mt-1 w-full min-w-0 rounded-lg border border-gray-300 px-2 py-1.5 text-sm text-gray-800 focus:border-[#2d5a27] focus:outline-none focus:ring-2 focus:ring-[#2d5a27]/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 disabled:opacity-60">
+                                </label>
                             </div>
                             <label class="flex items-center gap-2 text-xs text-gray-600">
                                 <input type="checkbox" name="hours[{{ $g }}][closed]" value="1" class="accent-[#2d5a27]"
+                                       data-hours-closed
                                        @checked(old("hours.$g.closed", $hours[$g]['closed']))> Tutup
                             </label>
                         </div>
@@ -130,6 +144,17 @@
 </dialog>
 
 <script>
+    document.querySelectorAll('[data-hours-card]').forEach(card => {
+        const closedCheckbox = card.querySelector('[data-hours-closed]');
+        const timeInputs = card.querySelectorAll('input[type="time"]');
+        const updateTimeInputs = () => {
+            timeInputs.forEach(input => input.disabled = closedCheckbox.checked);
+        };
+
+        closedCheckbox.addEventListener('change', updateTimeInputs);
+        updateTimeInputs();
+    });
+
     document.getElementById('f-name').addEventListener('input', e => {
         document.getElementById('pv-name').textContent = e.target.value || 'Nama toko';
     });

@@ -10,14 +10,14 @@ class StoreApplication extends Model
     protected $fillable = [
         'user_id', 'nama_toko', 'nama_pemilik', 'kategori_usaha', 'kecamatan', 'kota_kabupaten', 'provinsi', 'alamat',
         'foto_ktp_path', 'foto_lokasi_path', 'buku_rekening_path',
-        'bank_nama', 'bank_no_rekening', 'bank_atas_nama',
+        'bank_nama', 'bank_no_rekening', 'bank_atas_nama', 'latitude', 'longitude',
         'status', 'catatan_admin', 'verified_by', 'verified_at',
     ];
 
     protected $casts = [
-        'kategori_usaha'   => 'array',
+        'kategori_usaha' => 'array',
         'bank_no_rekening' => 'encrypted',
-        'verified_at'      => 'datetime',
+        'verified_at' => 'datetime',
     ];
 
     // Jangan ikut ter-serialize ke JSON/log
