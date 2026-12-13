@@ -23,6 +23,7 @@
         'DATA & LAPORAN' => [
             ['Data Induk', 'admin.data-induk.index', 'admin/data-induk*'],
             ['Peringkat Keuangan', 'admin.peringkat-keuangan.index', 'admin/peringkat-keuangan*'],
+            ['Keuangan Platform', 'admin.keuangan-platform.index', 'admin/keuangan-platform*'],
         ],
     ];
     $authUser = auth()->user();
