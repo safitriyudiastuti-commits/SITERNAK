@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\VerifyStoreRequest;
 use App\Models\AuditLog;
 use App\Models\Store;
+use App\Models\StoreApplication;
 use App\Models\StoreDocument;
 use App\Notifications\StoreVerificationResult;
 use Illuminate\Http\RedirectResponse;
@@ -64,12 +65,38 @@ class StoreVerificationController extends Controller
                 return null;
             }
 
+            $application = StoreApplication::query()
+                ->where('user_id', $locked->user_id)
+                ->where('status', StoreStatus::PendingVerification->value)
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                $approved
+                && $application
+                && $application->latitude !== null
+                && $application->longitude !== null
+            ) {
+                $locked->latitude = $application->latitude;
+                $locked->longitude = $application->longitude;
+            }
+
             $locked->forceFill([
                 'status' => $approved ? StoreStatus::Active : StoreStatus::Rejected,
                 'rejection_reason' => $approved ? null : trim($request->input('rejection_reason')),
                 'verified_at' => now(),
                 'verified_by' => $request->user()->id,
             ])->save();
+
+            if ($application) {
+                $application->forceFill([
+                    'status' => $approved ? StoreStatus::Active->value : StoreStatus::Rejected->value,
+                    'catatan_admin' => $approved ? null : trim($request->input('rejection_reason')),
+                    'verified_at' => now(),
+                    'verified_by' => $request->user()->id,
+                ])->save();
+            }
 
             AuditLog::record($approved ? 'store.approved' : 'store.rejected', $locked, array_filter([
                 'store_name' => $locked->name,
