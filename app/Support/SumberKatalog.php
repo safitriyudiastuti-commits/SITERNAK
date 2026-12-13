@@ -71,8 +71,15 @@ class SumberKatalog
     public static function detail(object $r): array
     {
         $dasar = [
-            'deskripsi' => null, 'ras' => null, 'kelamin' => null, 'umur' => null, 'berat' => null,
-            'galeri' => [], 'induk' => null, 'pejantan' => null, 'prestasi' => [],
+            'deskripsi' => null,
+            'ras' => null,
+            'kelamin' => null,
+            'umur' => null,
+            'berat' => null,
+            'galeri' => [],
+            'induk' => null,
+            'pejantan' => null,
+            'prestasi' => [],
         ];
 
         if (app()->isLocal() && (
@@ -90,55 +97,83 @@ class SumberKatalog
         try {
             if ($r->tipe === 'produk') {
                 $p = DB::table('livestock_products')->where('id', $r->id)->first();
+
                 if (! $p) {
                     return $dasar;
                 }
 
                 return array_merge($dasar, [
-                    'deskripsi' => ! empty($p->asal_ternak) ? 'Berasal dari '.$p->asal_ternak.'.' : null,
+                    'deskripsi' => $p->description,
                     'galeri' => DB::table('livestock_product_media')
-                        ->where('livestock_product_id', $r->id)->where('mime_type', 'like', 'image/%')
-                        ->orderBy('id')->pluck('path')->all(),
+                        ->where('livestock_product_id', $r->id)
+                        ->where('mime_type', 'like', 'image/%')
+                        ->orderBy('id')
+                        ->pluck('path')
+                        ->all(),
                 ]);
             }
 
             $l = DB::table('livestock')->where('id', $r->id)->first();
+
             if (! $l) {
                 return $dasar;
             }
 
             $d = [
+                'deskripsi' => $l->description,
                 'ras' => ! empty($l->ras) ? $l->ras : $r->jenis,
                 'kelamin' => ! empty($l->jenis_kelamin) ? ucfirst($l->jenis_kelamin) : null,
                 'umur' => $l->umur !== null ? $l->umur.' bulan' : null,
-                'berat' => $l->berat !== null ? rtrim(rtrim(number_format((float) $l->berat, 2, ',', '.'), '0'), ',').' kg' : null,
+                'berat' => $l->berat !== null
+                    ? rtrim(rtrim(number_format((float) $l->berat, 2, ',', '.'), '0'), ',').' kg'
+                    : null,
                 'galeri' => DB::table('livestock_media')
-                    ->where('livestock_id', $r->id)->where('mime_type', 'like', 'image/%')
-                    ->orderBy('id')->pluck('path')->all(),
+                    ->where('livestock_id', $r->id)
+                    ->where('mime_type', 'like', 'image/%')
+                    ->orderBy('id')
+                    ->pluck('path')
+                    ->all(),
             ];
 
             if (! empty($l->nama_induk_betina ?? null)) {
                 $d['induk'] = $l->nama_induk_betina.' · Ras '.($l->ras_induk_betina ?? '-');
             }
+
             if (! empty($l->nama_pejantan ?? null)) {
                 $d['pejantan'] = $l->nama_pejantan.' · Ras '.($l->ras_pejantan ?? '-');
             }
 
-            if ($r->tipe === 'individual' && Schema::hasTable('livestock_contest_histories')) {
-                // Hanya yang terverifikasi yang boleh sampai ke pembeli
-                $d['prestasi'] = DB::table('livestock_contest_histories')
-                    ->where('livestock_id', $r->id)
-                    ->whereIn('status', self::KONTES_TERVERIFIKASI)
-                    ->orderByDesc('contest_date')
-                    ->get()
+            if ($r->tipe === 'individual') {
+                $riwayat = collect();
+
+                if (Schema::hasTable('livestock_contest_histories')) {
+                    $riwayat = $riwayat->merge(
+                        DB::table('livestock_contest_histories')
+                            ->where('livestock_id', $r->id)
+                            ->get()
+                    );
+                }
+
+                if (Schema::hasTable('contest_certificates')) {
+                    $riwayat = $riwayat->merge(
+                        DB::table('contest_certificates')
+                            ->where('livestock_id', $r->id)
+                            ->get()
+                    );
+                }
+
+                $d['prestasi'] = $riwayat
+                    ->sortByDesc('contest_date')
                     ->map(fn ($k) => [
                         'nama' => $k->contest_name,
                         'kategori' => $k->category,
                         'peringkat' => $k->rank,
                         'tanggal' => $k->contest_date,
-                        'penyelenggara' => $k->organizer,
+                        'penyelenggara' => $k->organizer ?? null,
                         'berkas' => self::fotoPublik($k->certificate_path ?? null),
-                    ])->all();
+                    ])
+                    ->values()
+                    ->all();
             }
 
             return array_merge($dasar, $d);
@@ -158,9 +193,26 @@ class SumberKatalog
     private static function ambilHidup(string $tipe, ?int $id): Collection
     {
         $foto = "(SELECT m.path FROM livestock_media m WHERE m.livestock_id = t.id AND m.mime_type LIKE 'image/%' ORDER BY m.id LIMIT 1)";
-        $status = "'".implode("','", self::KONTES_TERVERIFIKASI)."'";
-        $prestasi = ($tipe === 'individual' && Schema::hasTable('livestock_contest_histories'))
-            ? "EXISTS (SELECT 1 FROM livestock_contest_histories ch WHERE ch.livestock_id = t.id AND ch.status IN ($status))"
+        $kondisiPrestasi = [];
+
+        if ($tipe === 'individual' && Schema::hasTable('livestock_contest_histories')) {
+            $kondisiPrestasi[] = "EXISTS (
+                SELECT 1
+                FROM livestock_contest_histories ch
+                WHERE ch.livestock_id = t.id
+            )";
+        }
+
+        if ($tipe === 'individual' && Schema::hasTable('contest_certificates')) {
+            $kondisiPrestasi[] = "EXISTS (
+                SELECT 1
+                FROM contest_certificates cc
+                WHERE cc.livestock_id = t.id
+            )";
+        }
+
+        $prestasi = ! empty($kondisiPrestasi)
+            ? '(' . implode(' OR ', $kondisiPrestasi) . ')'
             : '0';
 
         $q = DB::table('livestock as t')
@@ -289,6 +341,26 @@ class SumberKatalog
     /** Hanya path yang benar-benar ada di disk public yang dipakai; selain itu tampil ilustrasi. */
     private static function fotoPublik(?string $path): ?string
     {
-        return ($path && Storage::disk('public')->exists($path)) ? $path : null;
+        if (empty($path)) {
+            return null;
+        }
+
+        // Jika file sudah ada di public, langsung gunakan.
+        if (Storage::disk('public')->exists($path)) {
+            return $path;
+        }
+
+        // Jika file lama masih berada di private, salin ke public.
+        if (Storage::disk('private')->exists($path)) {
+            $isiFile = Storage::disk('private')->get($path);
+
+            Storage::disk('public')->put($path, $isiFile);
+
+            if (Storage::disk('public')->exists($path)) {
+                return $path;
+            }
+        }
+
+        return null;
     }
 }

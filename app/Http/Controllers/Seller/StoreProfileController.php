@@ -48,6 +48,8 @@ class StoreProfileController extends Controller
             'categories.*' => [Rule::in(array_keys(Store::CATEGORY_LABELS))],
             'contact_phone' => ['nullable', 'string', 'regex:/^[0-9+\-\s]{8,20}$/'],
             'address' => ['required', 'string', 'max:500'],
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
 
@@ -91,6 +93,8 @@ class StoreProfileController extends Controller
             'business_categories' => $data['categories'],
             'contact_phone' => $data['contact_phone'] ?? null,
             'address' => $data['address'],
+            'latitude' => $data['latitude'] ?? null,
+            'longitude' => $data['longitude'] ?? null,
             'business_hours' => $hours,
         ];
 

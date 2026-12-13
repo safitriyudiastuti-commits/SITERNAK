@@ -82,6 +82,14 @@
                 </label>
 
                 <div>
+                    <p class="text-sm font-medium">Lokasi toko <span class="text-red-600">*</span></p>
+                    <p class="mt-1 mb-2 text-sm text-gray-500">Pilih titik lokasi toko pada peta.</p>
+                    <x-location-picker :latitude="$store?->latitude" :longitude="$store?->longitude" />
+                    @error('latitude') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                    @error('longitude') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                </div>
+
+                <div>
                     <p class="text-sm font-medium">Dokumen verifikasi</p>
                     <p class="text-xs text-gray-500 mb-2">Jelas dan terbaca. JPG/PNG (buku rekening boleh PDF), maks. 5 MB per berkas.</p>
                     <div class="grid grid-cols-3 gap-3">

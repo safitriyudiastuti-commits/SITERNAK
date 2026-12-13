@@ -176,16 +176,16 @@ class LivestockTest extends TestCase
 
         $livestock = Livestock::query()->where('store_id', $store->id)->firstOrFail();
         $history = LivestockContestHistory::query()->where('livestock_id', $livestock->id)->firstOrFail();
-        $this->assertSame('pending', $history->status);
+        $this->assertSame('verified', $history->status);
         $this->assertDatabaseHas('livestock_contest_histories', [
             'livestock_id' => $livestock->id,
             'contest_name' => 'Kontes Sapi Jawa Timur 2025',
             'category' => 'Postur',
             'rank' => 'Juara 2',
-            'status' => 'pending',
+            'status' => 'verified',
         ]);
-        Storage::disk('private')->assertExists($history->certificate_path);
-        Storage::disk('public')->assertMissing($history->certificate_path);
+        Storage::disk('public')->assertExists($history->certificate_path);
+        Storage::disk('private')->assertMissing($history->certificate_path);
     }
 
     public function test_riwayat_kontes_yang_diisi_sebagian_ditolak_dan_old_input_dipertahankan(): void

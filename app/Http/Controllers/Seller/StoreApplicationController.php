@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Seller;
 use App\Enums\StoreStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Seller\StoreApplicationRequest;
+use App\Models\Peternak;
 use App\Models\Store;
+use App\Models\StoreApplication;
 use App\Models\StoreDocument;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -47,35 +49,71 @@ class StoreApplicationController extends Controller
         DB::transaction(function () use ($request, $user, $data) {
             // Ajukan ulang setelah ditolak = baris pengajuan baru (riwayat penolakan tetap tersimpan)
             $store = Store::create([
-                'user_id'             => $user->id,
-                'name'                => $data['name'],
+                'user_id' => $user->id,
+                'name' => $data['name'],
                 'business_categories' => $data['categories'],
-                'city'                => $data['city'],
-                'province'            => $data['province'],
-                'address'             => $data['address'],
-                'status'              => StoreStatus::PendingVerification->value,
-                'terms_accepted_at'   => now(),
-                'submitted_at'        => now(),
+                'city' => $data['city'],
+                'province' => $data['province'],
+                'address' => $data['address'],
+                'latitude' => $data['latitude'],
+                'longitude' => $data['longitude'],
+                'status' => StoreStatus::PendingVerification->value,
+                'terms_accepted_at' => now(),
+                'submitted_at' => now(),
             ]);
 
             $berkas = [
-                StoreDocument::TYPE_KTP      => 'foto_ktp',
+                StoreDocument::TYPE_KTP => 'foto_ktp',
                 StoreDocument::TYPE_LOCATION => 'foto_lokasi',
                 StoreDocument::TYPE_BANKBOOK => 'buku_rekening',
             ];
+            $documentPaths = [];
 
             foreach ($berkas as $jenis => $field) {
                 $file = $request->file($field);
                 $nama = $file->getClientOriginalName();
                 $size = $file->getSize();
+                $path = $file->store("store-documents/{$store->id}", 'local');
+                $documentPaths[$jenis] = $path;
 
                 // Disk 'local' = storage/app/private (sama dengan yang dibaca controller admin)
                 $store->documents()->create([
-                    'type'          => $jenis,
-                    'path'          => $file->store("store-documents/{$store->id}", 'local'),
+                    'type' => $jenis,
+                    'path' => $path,
                     'original_name' => $nama,
-                    'size'          => $size,
+                    'size' => $size,
                 ]);
+            }
+
+            $peternak = Peternak::query()->where('user_id', $user->id)->first();
+            $applicationData = [
+                'nama_toko' => $data['name'],
+                'nama_pemilik' => $user->name,
+                'kategori_usaha' => $data['categories'],
+                'kota_kabupaten' => $data['city'],
+                'provinsi' => $data['province'],
+                'alamat' => $data['address'],
+                'foto_ktp_path' => $documentPaths[StoreDocument::TYPE_KTP],
+                'foto_lokasi_path' => $documentPaths[StoreDocument::TYPE_LOCATION],
+                'buku_rekening_path' => $documentPaths[StoreDocument::TYPE_BANKBOOK],
+                'bank_nama' => $peternak?->bank_nama ?? '',
+                'bank_no_rekening' => $peternak?->bank_no_rekening ?? '',
+                'bank_atas_nama' => $peternak?->bank_atas_nama ?? '',
+                'latitude' => $data['latitude'],
+                'longitude' => $data['longitude'],
+                'status' => StoreStatus::PendingVerification->value,
+            ];
+
+            $application = StoreApplication::query()
+                ->where('user_id', $user->id)
+                ->where('status', StoreStatus::PendingVerification->value)
+                ->latest('id')
+                ->first();
+
+            if ($application) {
+                $application->update($applicationData);
+            } else {
+                StoreApplication::query()->create(['user_id' => $user->id] + $applicationData);
             }
         });
 

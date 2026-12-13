@@ -24,20 +24,22 @@ class ContestHistoryController extends Controller
         $certificate = $data['certificate'];
         unset($data['certificate']);
 
-        $path = $certificate->store("livestock-contests/{$store->id}/{$item->id}", 'private');
+        $path = $certificate->store("livestock-contests/{$store->id}/{$item->id}", 'public');
+
         if (! $path) {
             throw new RuntimeException('Sertifikat kontes gagal disimpan.');
         }
 
         try {
+            // Sertifikat langsung dapat dilihat pembeli tanpa verifikasi admin.
             $item->contestHistories()->create($data + [
                 'certificate_path' => $path,
                 'certificate_original_name' => $certificate->getClientOriginalName(),
                 'certificate_mime_type' => $certificate->getMimeType() ?? 'application/octet-stream',
-                'status' => 'pending',
+                'status' => 'verified',
             ]);
         } catch (Throwable $exception) {
-            if (! Storage::disk('private')->delete($path)) {
+            if (! Storage::disk('public')->delete($path)) {
                 throw new RuntimeException('Sertifikat kontes gagal dibersihkan setelah penyimpanan riwayat gagal.', previous: $exception);
             }
 
@@ -45,7 +47,7 @@ class ContestHistoryController extends Controller
         }
 
         return redirect()->route('seller.ternak.show', $item->id)
-            ->with('success', 'Riwayat kontes berhasil ditambahkan dan menunggu verifikasi.');
+            ->with('success', 'Riwayat kontes berhasil ditambahkan dan langsung tampil ke pembeli.');
     }
 
     public function destroy(Request $request, int $livestock, int $history): RedirectResponse
@@ -56,7 +58,7 @@ class ContestHistoryController extends Controller
         $path = $record->certificate_path;
         $record->delete();
 
-        if (Storage::disk('private')->exists($path) && ! Storage::disk('private')->delete($path)) {
+        if (Storage::disk('public')->exists($path) && ! Storage::disk('public')->delete($path)) {
             throw new RuntimeException('Sertifikat kontes gagal dihapus.');
         }
 
@@ -70,9 +72,9 @@ class ContestHistoryController extends Controller
         $item = $this->ownedLivestock($store, $livestock);
         $record = $item->contestHistories()->findOrFail($history);
 
-        abort_unless(Storage::disk('private')->exists($record->certificate_path), 404);
+        abort_unless(Storage::disk('public')->exists($record->certificate_path), 404);
 
-        return Storage::disk('private')->download(
+        return Storage::disk('public')->download(
             $record->certificate_path,
             basename($record->certificate_original_name),
             [
