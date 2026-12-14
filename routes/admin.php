@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\PaymentVerificationController;
 use App\Http\Controllers\Admin\CommodityTypeController;
 use App\Http\Controllers\Admin\FinanceRankingController;
 use App\Http\Controllers\Admin\WithdrawalController;
+use App\Http\Controllers\Admin\PlatformFinanceController;
 
 /*
 |--------------------------------------------------------------------------
@@ -54,6 +55,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::get('/', [FinanceRankingController::class, 'index'])->name('index');
         Route::get('/ekspor', [FinanceRankingController::class, 'ekspor'])->name('ekspor');
     });
+
+    // Keuangan Platform
+    Route::get('/keuangan-platform', [PlatformFinanceController::class, 'index'])
+        ->name('keuangan-platform.index');
 });
 
 /*

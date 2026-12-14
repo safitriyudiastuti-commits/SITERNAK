@@ -45,7 +45,6 @@
         </form>
 
         <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan penghasilan">
-
             <article class="rounded-xl border border-gray-200 bg-white p-4">
                 <p class="text-xs text-gray-600">Pendapatan peternak</p>
                 <p class="mt-2 text-xl font-bold text-gray-900">
@@ -95,7 +94,6 @@
                     </p>
                 @endif
             </article>
-
         </section>
 
         <section class="rounded-xl border border-gray-200 bg-white p-5">
