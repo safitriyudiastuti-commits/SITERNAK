@@ -17,16 +17,17 @@ class EarningController extends Controller
     {
         $store = $this->activeStore($request);
         $month = $this->selectedMonth($request->query('bulan'));
-        $orders = $this->completedOrders($store->id, $month);
-        $previousMonth = $this->completedOrders($store->id, $month->copy()->subMonthNoOverflow());
-        /*
-        $feePercent = (float) config('siternak.platform_fee_percent', 3);
-        */
 
-        // Tidak ada potongan komisi untuk penjual.
-        $feePercent = 0;
-        $summary = $this->summarize($orders, $feePercent);
-        $previousSummary = $this->summarize($previousMonth, $feePercent);
+        $orders = $this->completedOrders($store->id, $month);
+
+        $previousMonth = $this->completedOrders(
+            $store->id,
+            $month->copy()->subMonthNoOverflow()
+        );
+
+        $summary = $this->summarize($orders);
+        $previousSummary = $this->summarize($previousMonth);
+
         $weekly = [0, 0, 0, 0];
 
         foreach ($orders as $order) {
@@ -35,16 +36,18 @@ class EarningController extends Controller
         }
 
         $changePercent = $previousSummary['net'] > 0
-            ? (int) round((($summary['net'] - $previousSummary['net']) / $previousSummary['net']) * 100)
+            ? (int) round(
+                (($summary['net'] - $previousSummary['net']) / $previousSummary['net']) * 100
+            )
             : null;
 
         return view('seller.penghasilan.index', [
             'month' => $month,
-            'months' => collect(range(0, 11))->map(fn (int $offset) => now()->startOfMonth()->subMonthsNoOverflow($offset)),
+            'months' => collect(range(0, 11))
+                ->map(fn (int $offset) => now()->startOfMonth()->subMonthsNoOverflow($offset)),
             'orders' => $orders,
             'summary' => $summary,
             'weekly' => $weekly,
-            'feePercent' => $feePercent,
             'changePercent' => $changePercent,
             'maxWeekly' => max($weekly),
         ]);
@@ -55,46 +58,51 @@ class EarningController extends Controller
         $store = $this->activeStore($request);
         $month = $this->selectedMonth($request->query('bulan'));
         $orders = $this->completedOrders($store->id, $month);
-        /*
-        $feePercent = (float) config('siternak.platform_fee_percent', 3);
-        */
 
-        // Tidak ada potongan komisi untuk penjual.
-        $feePercent = 0;
-        $escape = static fn (?string $value): string => preg_match('/^[=+\-@]/u', (string) $value)
-            ? "'".$value
-            : (string) $value;
+        $escape = static fn (?string $value): string =>
+            preg_match('/^[=+\-@]/u', (string) $value)
+                ? "'" . $value
+                : (string) $value;
+
         $paymentLabels = [
             'sah' => 'Lunas',
             'menunggu_verifikasi' => 'Menunggu verifikasi',
             'belum' => 'Belum lunas',
         ];
 
-        return response()->streamDownload(function () use ($orders, $feePercent, $escape, $paymentLabels): void {
-            $output = fopen('php://output', 'w');
-            fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['Nomor Pesanan', 'Item', 'Tanggal Selesai', 'Pendapatan Kotor', 'Potongan Komisi', 'Pendapatan Bersih', 'Status Bayar']);
+        return response()->streamDownload(
+            function () use ($orders, $escape, $paymentLabels): void {
+                $output = fopen('php://output', 'w');
 
-            foreach ($orders as $order) {
-                $gross = (int) round((float) $order->subtotal_harga);
-                /*
-                $fee = (int) round($gross * $feePercent / 100);
-                */
+                fwrite($output, "\xEF\xBB\xBF");
 
-                $fee = 0;
                 fputcsv($output, [
-                    $escape($order->nomor_order),
-                    $escape($order->nama_item),
-                    $order->completed_at->format('d M Y'),
-                    $gross,
-                    $fee,
-                    $gross - $fee,
-                    $escape($paymentLabels[$order->status_bayar] ?? $order->status_bayar),
+                    'Nomor Pesanan',
+                    'Item',
+                    'Tanggal Selesai',
+                    'Pendapatan Peternak',
+                    'Biaya Layanan Platform (Dibayar Pembeli)',
+                    'Pendapatan Bersih Peternak',
+                    'Status Bayar',
                 ]);
-            }
 
-            fclose($output);
-        }, 'penghasilan-'.$month->format('Y-m').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+                foreach ($orders as $order) {
+                    fputcsv($output, [
+                        $escape($order->nomor_order),
+                        $escape($order->nama_item),
+                        $order->completed_at->format('d M Y'),
+                        $order->gross,
+                        $order->fee,
+                        $order->net,
+                        $escape($paymentLabels[$order->status_bayar] ?? $order->status_bayar),
+                    ]);
+                }
+
+                fclose($output);
+            },
+            'penghasilan-' . $month->format('Y-m') . '.csv',
+            ['Content-Type' => 'text/csv; charset=UTF-8']
+        );
     }
 
     private function completedOrders(int $storeId, Carbon $month)
@@ -106,47 +114,71 @@ class EarningController extends Controller
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(1);
-        $dateExpression = 'COALESCE(('.$completionDate->toSql().'), orders.updated_at)';
+
+        $dateExpression = 'COALESCE((' . $completionDate->toSql() . '), orders.updated_at)';
 
         return DB::table('orders')
             ->select('orders.*')
-            ->selectRaw($dateExpression.' as completed_at', $completionDate->getBindings())
+            ->selectRaw(
+                $dateExpression . ' as completed_at',
+                $completionDate->getBindings()
+            )
             ->where('orders.store_id', $storeId)
             ->where('orders.status', 'selesai')
-            ->whereRaw('DATE('.$dateExpression.') >= ?', [...$completionDate->getBindings(), $month->copy()->startOfMonth()->toDateString()])
-            ->whereRaw('DATE('.$dateExpression.') < ?', [...$completionDate->getBindings(), $month->copy()->addMonthNoOverflow()->startOfMonth()->toDateString()])
+            ->whereRaw(
+                'DATE(' . $dateExpression . ') >= ?',
+                [
+                    ...$completionDate->getBindings(),
+                    $month->copy()->startOfMonth()->toDateString(),
+                ]
+            )
+            ->whereRaw(
+                'DATE(' . $dateExpression . ') < ?',
+                [
+                    ...$completionDate->getBindings(),
+                    $month->copy()->addMonthNoOverflow()->startOfMonth()->toDateString(),
+                ]
+            )
             ->orderByDesc('completed_at')
             ->get()
-            ->map(function ($order): object {
+            ->map(function (object $order): object {
                 $order->completed_at = Carbon::parse($order->completed_at);
-                $order->gross = (int) round((float) $order->subtotal_harga);
+
+                $subtotal = (float) ($order->subtotal_harga ?? $order->total_harga ?? 0);
+                $ongkir = (float) ($order->shipping_cost ?? 0);
+
+                // Pendapatan peternak adalah subtotal barang ditambah ongkir.
+                $order->gross = (int) round($subtotal + $ongkir);
+
+                // Biaya layanan dibayar pembeli, bukan dipotong dari peternak.
+                $order->fee = (int) round((float) ($order->service_fee ?? 0));
+
+                // Tidak ada potongan persentase dari pendapatan peternak.
+                $order->net = $order->gross;
 
                 return $order;
             });
     }
 
-    private function summarize(iterable $orders, float $feePercent): array
+    private function summarize(iterable $orders): array
     {
-        $summary = ['gross' => 0, 'fee' => 0, 'net' => 0, 'count' => 0];
+        $summary = [
+            'gross' => 0,
+            'fee' => 0,
+            'net' => 0,
+            'count' => 0,
+        ];
 
         foreach ($orders as $order) {
-            $gross = (int) round((float) $order->subtotal_harga);
-            /*
-            $fee = (int) round($gross * $feePercent / 100);
-            */
-
-            // Komisi penjual saat ini dinonaktifkan.
-            $fee = 0;
-            $summary['gross'] += $gross;
-            $summary['fee'] += $fee;
-            $summary['net'] += $gross - $fee;
+            $summary['gross'] += $order->gross;
+            $summary['fee'] += $order->fee;
+            $summary['net'] += $order->net;
             $summary['count']++;
-            $order->gross = $gross;
-            $order->fee = $fee;
-            $order->net = $gross - $fee;
         }
 
-        $summary['average'] = $summary['count'] > 0 ? (int) round($summary['gross'] / $summary['count']) : 0;
+        $summary['average'] = $summary['count'] > 0
+            ? (int) round($summary['gross'] / $summary['count'])
+            : 0;
 
         return $summary;
     }
@@ -154,12 +186,18 @@ class EarningController extends Controller
     private function selectedMonth(mixed $requested): Carbon
     {
         $currentMonth = now()->startOfMonth();
+
         if (! is_string($requested) || ! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $requested)) {
             return $currentMonth;
         }
 
         $month = Carbon::createFromFormat('!Y-m', $requested);
-        if ($month === false || $month->format('Y-m') !== $requested || $month->gt($currentMonth)) {
+
+        if (
+            $month === false
+            || $month->format('Y-m') !== $requested
+            || $month->gt($currentMonth)
+        ) {
             return $currentMonth;
         }
 

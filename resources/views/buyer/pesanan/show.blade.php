@@ -29,9 +29,7 @@
 
     {{-- Header --}}
     <div class="mb-6">
-        <h1 class="text-2xl font-bold text-slate-800">
-            Detail Pesanan
-        </h1>
+        <h1 class="text-2xl font-bold text-slate-800">Detail Pesanan</h1>
         <p class="mt-2 text-sm text-slate-500">
             Nomor pesanan: {{ $pesanan->nomor_order }}
         </p>
@@ -51,7 +49,11 @@
             'dibatalkan' => 'Pesanan Dibatalkan',
         ];
 
-        $statusSaatIni = $statusLabel[$pesanan->status] ?? ucfirst(str_replace('_', ' ', $pesanan->status));
+        $statusSaatIni = $statusLabel[$pesanan->status]
+            ?? ucfirst(str_replace('_', ' ', $pesanan->status));
+
+        $pembayaran = $pesanan->payment;
+        $pembayaranMidtrans = $pembayaran && $pembayaran->isMidtrans();
     @endphp
 
     <div class="mb-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -61,75 +63,10 @@
         </h2>
     </div>
 
-    {{-- Pembatalan Pesanan --}}
-    @php
-        $statusBayarSaatIni = strtolower((string) $pesanan->status_bayar);
-        $belumDibayar = in_array($statusBayarSaatIni, ['', 'belum_dibayar', 'belum'], true);
-    @endphp
-
-    @if ($pesanan->status === 'menunggu_konfirmasi' && $belumDibayar)
-        <div class="mb-6 rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
-            <h2 class="font-bold text-slate-800">Berubah pikiran?</h2>
-
-            <p class="mt-2 text-sm text-slate-600">
-                Batalkan pesanan ini sebelum peternak mengonfirmasinya.
-                Semua barang dalam pesanan dari toko ini akan dibatalkan.
-            </p>
-
-            <button type="button"
-                    onclick="document.getElementById('dialog-batalkan-pesanan').showModal()"
-                    class="mt-4 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-100">
-                Batalkan Pesanan
-            </button>
-
-            <dialog id="dialog-batalkan-pesanan"
-                    aria-labelledby="judul-dialog-batalkan-pesanan"
-                    class="fixed left-1/2 top-1/2 m-0 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-900/50">
-                <div class="p-6">
-                    <div class="flex items-start gap-4">
-                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-xl font-bold text-red-700" aria-hidden="true">
-                            !
-                        </div>
-
-                        <div>
-                            <h2 id="judul-dialog-batalkan-pesanan" class="text-lg font-bold">
-                                Batalkan pesanan?
-                            </h2>
-
-                            <p class="mt-2 text-sm leading-6 text-slate-600">
-                                Semua barang dalam pesanan dari toko ini akan dibatalkan
-                                dan stoknya dikembalikan. Tindakan ini tidak dapat diurungkan.
-                            </p>
-                        </div>
-                    </div>
-
-                    <form action="{{ route('buyer.pesanan.batalkan', $pesanan->id) }}"
-                          method="POST"
-                          class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                        @csrf
-
-                        <button type="button"
-                                onclick="document.getElementById('dialog-batalkan-pesanan').close()"
-                                class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-                            Kembali
-                        </button>
-
-                        <button type="submit"
-                                class="inline-flex min-h-11 items-center justify-center rounded-xl bg-red-600 px-4 text-sm font-semibold text-white transition hover:bg-red-700">
-                            Ya, Batalkan Pesanan
-                        </button>
-                    </form>
-                </div>
-            </dialog>
-        </div>
-    @endif
-
     {{-- Alasan Penolakan --}}
     @if ($pesanan->status === 'ditolak')
         <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 p-6">
-            <h2 class="font-bold text-red-800">
-                Pesanan Ditolak
-            </h2>
+            <h2 class="font-bold text-red-800">Pesanan Ditolak</h2>
 
             <p class="mt-2 text-sm text-red-700">
                 Mohon maaf, pesanan kamu tidak dapat diproses oleh peternak.
@@ -140,7 +77,6 @@
                     <p class="text-sm font-semibold text-slate-700">
                         Alasan penolakan:
                     </p>
-
                     <p class="mt-2 text-sm text-slate-600">
                         {{ $pesanan->alasan_penolakan }}
                     </p>
@@ -153,172 +89,192 @@
         </div>
     @endif
 
-    {{-- Pembayaran QRIS --}}
-    @if ($pesanan->status === 'dikonfirmasi' && $pesanan->metode_bayar === 'qris')
-        @php
-            $pembayaran = $pesanan->payment;
-        @endphp
-
+    {{-- Pembayaran QRIS dan Transfer Bank melalui Midtrans --}}
+    @if (
+        $pesanan->status === 'dikonfirmasi' &&
+        in_array($pesanan->metode_bayar, ['qris', 'transfer_bank'], true)
+    )
         <section class="mb-6 rounded-2xl border border-green-200 bg-white p-6 shadow-sm">
-            <div class="flex items-center justify-between gap-3">
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="text-lg font-bold text-slate-800">
-                    Pembayaran QRIS
+                    {{ $pesanan->metode_bayar === 'qris'
+                        ? 'Pembayaran QRIS'
+                        : 'Pembayaran Transfer Bank' }}
                 </h2>
 
-                <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                    QRIS DEMO
+                <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800">
+                    MIDTRANS SANDBOX
                 </span>
             </div>
 
             <p class="mt-2 text-sm text-slate-500">
-                Pesanan telah dikonfirmasi peternak. Silakan lakukan pembayaran,
-                kemudian unggah bukti pembayaran.
+                Pesanan telah dikonfirmasi peternak. Silakan lanjutkan pembayaran
+                melalui halaman pembayaran aman Midtrans.
             </p>
 
-            {{-- QRIS Demo --}}
-            <div class="mt-5 rounded-xl bg-slate-50 p-6 text-center">
-                <div class="mx-auto flex h-64 w-64 items-center justify-center rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <img
-                        src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data={{ urlencode('SITERNAK DEMO - BUKAN PEMBAYARAN') }}"
-                        alt="QR Code Demo SITERNAK"
-                        class="h-full w-full object-contain"
-                    >
-                </div>
-
-                <p class="mt-4 text-sm font-semibold text-slate-700">
-                    QR Code SITERNAK
-                </p>
-
-                <p class="mt-1 text-xs text-red-500">
-                    QR simulasi, bukan kode pembayaran asli
-                </p>
-
-                <p class="mt-4 text-sm text-slate-500">
-                    Total pembayaran
-                </p>
-
-                <p class="text-2xl font-bold text-slate-800">
+            {{-- Total Pembayaran --}}
+            <div class="mt-5 rounded-xl bg-slate-50 p-5">
+                <p class="text-sm text-slate-500">Total pembayaran</p>
+                <p class="mt-1 text-2xl font-bold text-slate-800">
                     Rp{{ number_format((float) $pesanan->total_harga, 0, ',', '.') }}
+                </p>
+                <p class="mt-2 text-xs text-slate-500">
+                    Sudah termasuk harga barang, ongkos kirim, dan biaya layanan.
                 </p>
             </div>
 
-            {{-- Status Pembayaran --}}
-            @if ($pembayaran && $pembayaran->status === \App\Models\Payment::MENUNGGU)
-                <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                    <p class="font-semibold text-amber-800">
-                        Menunggu Verifikasi Admin
-                    </p>
-
-                    <p class="mt-1 text-sm text-amber-700">
-                        Bukti pembayaran sudah berhasil dikirim. Silakan tunggu
-                        admin memeriksa pembayaran kamu.
-                    </p>
-
-                    <p class="mt-2 text-xs text-amber-700">
-                        Nama pengirim: {{ $pembayaran->sender_name }}
-                    </p>
-
-                    <p class="text-xs text-amber-700">
-                        Waktu unggah: {{ $pembayaran->transferred_label }}
-                    </p>
-                </div>
-
-            @elseif ($pembayaran && $pembayaran->status === \App\Models\Payment::DISETUJUI)
+            {{-- Pembayaran Sudah Lunas --}}
+            @if ($pembayaran && $pembayaran->status === \App\Models\Payment::DISETUJUI)
                 <div class="mt-5 rounded-xl border border-green-200 bg-green-50 p-4">
                     <p class="font-semibold text-green-800">
                         Pembayaran Berhasil - Lunas
                     </p>
 
                     <p class="mt-1 text-sm text-green-700">
-                        Bukti pembayaran telah diperiksa dan disetujui oleh admin.
+                        Pembayaran telah dikonfirmasi otomatis oleh Midtrans.
+                    </p>
+
+                    @if ($pembayaran->paid_at)
+                        <p class="mt-2 text-xs text-green-700">
+                            Waktu pembayaran:
+                            {{ $pembayaran->paid_at->format('d M Y, H:i') }}
+                        </p>
+                    @endif
+                </div>
+
+            {{-- Transaksi Midtrans Sedang Menunggu --}}
+            @elseif (
+                $pembayaranMidtrans &&
+                $pembayaran->status === \App\Models\Payment::MENUNGGU
+            )
+                <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                    <p class="font-semibold text-amber-800">
+                        Menunggu Pembayaran
+                    </p>
+
+                    <p class="mt-1 text-sm text-amber-700">
+                        Silakan selesaikan pembayaran melalui halaman Midtrans.
+                        Status akan diperbarui otomatis setelah pembayaran berhasil.
+                    </p>
+
+                    @if ($pembayaran->expires_at)
+                        <p class="mt-2 text-xs text-amber-700">
+                            Batas pembayaran:
+                            {{ $pembayaran->expires_at->format('d M Y, H:i') }}
+                        </p>
+                    @endif
+                </div>
+
+                <form
+                    action="{{ route('buyer.pembayaran.bayar', $pesanan->id) }}"
+                    method="POST"
+                    class="mt-5"
+                >
+                    @csrf
+
+                    <button
+                        type="submit"
+                        class="w-full rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-green-800"
+                    >
+                        Lanjutkan Pembayaran
+                    </button>
+                </form>
+
+            {{-- Transaksi Midtrans Kedaluwarsa atau Gagal --}}
+            @elseif (
+                $pembayaranMidtrans &&
+                $pembayaran->status === \App\Models\Payment::BELUM_DIBAYAR
+            )
+                <div class="mt-5 rounded-xl border border-red-200 bg-red-50 p-4">
+                    <p class="font-semibold text-red-800">
+                        Pembayaran Belum Berhasil
+                    </p>
+
+                    <p class="mt-1 text-sm text-red-700">
+                        @if ($pembayaran->gateway_status === 'expire')
+                            Waktu pembayaran telah berakhir.
+                        @elseif ($pembayaran->gateway_status === 'cancel')
+                            Transaksi pembayaran dibatalkan.
+                        @elseif ($pembayaran->gateway_status === 'deny')
+                            Pembayaran ditolak oleh penyedia pembayaran.
+                        @else
+                            Transaksi sebelumnya tidak berhasil. Silakan coba kembali.
+                        @endif
                     </p>
                 </div>
 
-            @else
-                @if ($pembayaran && $pembayaran->status === \App\Models\Payment::DITOLAK)
+                <form
+                    action="{{ route('buyer.pembayaran.bayar', $pesanan->id) }}"
+                    method="POST"
+                    class="mt-5"
+                >
+                    @csrf
+
+                    <button
+                        type="submit"
+                        class="w-full rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-green-800"
+                    >
+                        Bayar Ulang
+                    </button>
+                </form>
+
+            {{-- Pembayaran Manual Lama --}}
+            @elseif ($pembayaran && ! $pembayaranMidtrans)
+                @if ($pembayaran->status === \App\Models\Payment::MENUNGGU)
+                    <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                        <p class="font-semibold text-amber-800">
+                            Menunggu Verifikasi Admin
+                        </p>
+                        <p class="mt-1 text-sm text-amber-700">
+                            Bukti pembayaran sudah dikirim. Silakan tunggu admin memeriksa pembayaran.
+                        </p>
+                        <p class="mt-2 text-xs text-amber-700">
+                            Nama pengirim: {{ $pembayaran->sender_name }}
+                        </p>
+                    </div>
+
+                @elseif ($pembayaran->status === \App\Models\Payment::DISETUJUI)
+                    <div class="mt-5 rounded-xl border border-green-200 bg-green-50 p-4">
+                        <p class="font-semibold text-green-800">
+                            Pembayaran Berhasil - Lunas
+                        </p>
+                        <p class="mt-1 text-sm text-green-700">
+                            Pembayaran manual telah disetujui oleh admin.
+                        </p>
+                    </div>
+
+                @else
                     <div class="mt-5 rounded-xl border border-red-200 bg-red-50 p-4">
                         <p class="font-semibold text-red-800">
-                            Bukti Pembayaran Ditolak
+                            Pembayaran Manual Belum Berhasil
                         </p>
-
                         <p class="mt-1 text-sm text-red-700">
-                            {{ $pembayaran->decision_note ?: 'Silakan periksa kembali dan unggah bukti pembayaran yang benar.' }}
+                            {{ $pembayaran->decision_note ?: 'Silakan hubungi admin untuk informasi lebih lanjut.' }}
                         </p>
                     </div>
                 @endif
 
-                <form action="{{ route('buyer.pembayaran.unggah-bukti', $pesanan->id) }}"
-                      method="POST"
-                      enctype="multipart/form-data"
-                      class="mt-5 space-y-4">
+            {{-- Belum Ada Transaksi --}}
+            @else
+                <form
+                    action="{{ route('buyer.pembayaran.bayar', $pesanan->id) }}"
+                    method="POST"
+                    class="mt-5"
+                >
                     @csrf
 
-                    <h3 class="font-semibold text-slate-800">
-                        {{ $pembayaran && $pembayaran->status === \App\Models\Payment::DITOLAK
-                            ? 'Unggah Ulang Bukti Pembayaran'
-                            : 'Konfirmasi Pembayaran' }}
-                    </h3>
-
-                    <p class="text-sm text-slate-500">
-                        Masukkan nama pengirim dan unggah foto bukti pembayaran
-                        setelah melakukan pembayaran.
-                    </p>
-
-                    <div>
-                        <label for="sender_name" class="mb-1 block text-sm font-medium text-slate-700">
-                            Nama Pengirim
-                        </label>
-
-                        <input
-                            type="text"
-                            id="sender_name"
-                            name="sender_name"
-                            value="{{ old('sender_name', $pembayaran?->sender_name) }}"
-                            required
-                            maxlength="255"
-                            class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-green-600 focus:outline-none"
-                            placeholder="Masukkan nama pengirim"
-                        >
-
-                        @error('sender_name')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label for="proof" class="mb-1 block text-sm font-medium text-slate-700">
-                            Foto Bukti Pembayaran
-                        </label>
-
-                        <input
-                            type="file"
-                            id="proof"
-                            name="proof"
-                            accept=".jpg,.jpeg,.png,.webp"
-                            required
-                            class="block w-full rounded-xl border border-slate-300 p-3 text-sm"
-                        >
-
-                        <p class="mt-1 text-xs text-slate-500">
-                            Format JPG, JPEG, PNG, atau WEBP. Maksimal 5 MB.
-                        </p>
-
-                        @error('proof')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <button type="submit"
-                            class="w-full rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800">
-                        {{ $pembayaran && $pembayaran->status === \App\Models\Payment::DITOLAK
-                            ? 'Kirim Ulang Bukti Pembayaran'
-                            : 'Unggah Bukti dan Kirim ke Admin' }}
+                    <button
+                        type="submit"
+                        class="w-full rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-green-800"
+                    >
+                        Bayar Sekarang
                     </button>
                 </form>
             @endif
 
-            <p class="mt-3 text-center text-xs text-slate-400">
-                QRIS ini hanya simulasi demonstrasi, bukan transaksi uang sungguhan.
+            <p class="mt-4 text-center text-xs text-slate-400">
+                Pembayaran diproses melalui Midtrans Sandbox untuk keperluan pengujian.
             </p>
         </section>
     @endif
@@ -352,8 +308,10 @@
                         {{ $pesanan->nama_item }}.
                     </p>
 
-                    <a href="{{ route('buyer.chat.open', $pesanan->store_id) }}"
-                       class="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-green-800">
+                    <a
+                        href="{{ route('buyer.chat.open', $pesanan->store_id) }}"
+                        class="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800"
+                    >
                         Chat dengan Penjual
                     </a>
                 </div>
@@ -368,7 +326,6 @@
         </h2>
 
         @if ($pesanan->items->isNotEmpty())
-            {{-- Pesanan berisi satu atau beberapa barang dari satu toko --}}
             @if ($pesanan->store)
                 <p class="text-sm text-slate-500">
                     Toko:
@@ -379,9 +336,7 @@
             @endif
 
             <x-rincian-pesanan :order="$pesanan" />
-
         @else
-            {{-- Pesanan lama (satu barang, tanpa rincian) --}}
             <p class="font-semibold text-slate-800">
                 {{ $pesanan->nama_item }}
             </p>
@@ -444,14 +399,18 @@
                 Konfirmasikan jika ternak sudah sampai dan diterima dengan baik.
             </p>
 
-            <form action="{{ route('buyer.pesanan.konfirmasi', $pesanan->id) }}"
-                  method="POST"
-                  class="mt-4"
-                  onsubmit="return confirm('Yakin pesanan sudah diterima?')">
+            <form
+                action="{{ route('buyer.pesanan.konfirmasi', $pesanan->id) }}"
+                method="POST"
+                class="mt-4"
+                onsubmit="return confirm('Yakin pesanan sudah diterima?')"
+            >
                 @csrf
 
-                <button type="submit"
-                        class="rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800">
+                <button
+                    type="submit"
+                    class="rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800"
+                >
                     Konfirmasi Pesanan Diterima
                 </button>
             </form>
@@ -471,8 +430,10 @@
                     Ulasan Anda
                 </h2>
 
-                <div class="mt-3 flex items-center gap-1 text-amber-500"
-                     aria-label="Rating {{ $ulasan->rating }} dari 5">
+                <div
+                    class="mt-3 flex items-center gap-1 text-amber-500"
+                    aria-label="Rating {{ $ulasan->rating }} dari 5"
+                >
                     @for ($bintang = 1; $bintang <= 5; $bintang++)
                         <span aria-hidden="true">
                             {{ $bintang <= $ulasan->rating ? '★' : '☆' }}
@@ -491,10 +452,12 @@
                 @endif
 
                 @if ($ulasan->foto_path)
-                    <a href="{{ Storage::disk('public')->url($ulasan->foto_path) }}"
-                       target="_blank"
-                       rel="noopener noreferrer"
-                       class="mt-4 inline-block">
+                    <a
+                        href="{{ Storage::disk('public')->url($ulasan->foto_path) }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="mt-4 inline-block"
+                    >
                         <img
                             src="{{ Storage::disk('public')->url($ulasan->foto_path) }}"
                             alt="Foto ulasan pesanan"
@@ -528,10 +491,12 @@
                     Bagikan penilaian untuk pesanan ini kepada pembeli lain.
                 </p>
 
-                <form action="{{ route('buyer.ulasan.store', $pesanan->id) }}"
-                      method="POST"
-                      enctype="multipart/form-data"
-                      class="mt-5 space-y-4">
+                <form
+                    action="{{ route('buyer.ulasan.store', $pesanan->id) }}"
+                    method="POST"
+                    enctype="multipart/form-data"
+                    class="mt-5 space-y-4"
+                >
                     @csrf
 
                     <fieldset>
@@ -551,8 +516,10 @@
                                         class="peer sr-only"
                                     >
 
-                                    <span aria-hidden="true"
-                                          class="peer-checked:text-amber-400 hover:text-amber-300">
+                                    <span
+                                        aria-hidden="true"
+                                        class="peer-checked:text-amber-400 hover:text-amber-300"
+                                    >
                                         ★
                                     </span>
 
@@ -571,8 +538,10 @@
                     </fieldset>
 
                     <div>
-                        <label for="komentar-ulasan"
-                               class="mb-1 block text-sm font-medium text-slate-700">
+                        <label
+                            for="komentar-ulasan"
+                            class="mb-1 block text-sm font-medium text-slate-700"
+                        >
                             Komentar (opsional)
                         </label>
 
@@ -592,8 +561,10 @@
                     </div>
 
                     <div>
-                        <label for="foto-ulasan"
-                               class="mb-1 block text-sm font-medium text-slate-700">
+                        <label
+                            for="foto-ulasan"
+                            class="mb-1 block text-sm font-medium text-slate-700"
+                        >
                             Foto (opsional)
                         </label>
 

@@ -17,46 +17,66 @@ class SellerBalanceService
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(1);
-        $dateExpression = 'COALESCE(('.$completionDate->toSql().'), orders.updated_at)';
+
+        $dateExpression = 'COALESCE((' . $completionDate->toSql() . '), orders.updated_at)';
+
         $query = DB::table('orders')
             ->select('orders.*')
-            ->selectRaw($dateExpression.' as completed_at', $completionDate->getBindings())
+            ->selectRaw(
+                $dateExpression . ' as completed_at',
+                $completionDate->getBindings()
+            )
             ->where('orders.store_id', $storeId)
             ->where('orders.status', 'selesai');
 
         if ($month !== null) {
             $query
-                ->whereRaw('DATE('.$dateExpression.') >= ?', [...$completionDate->getBindings(), $month->copy()->startOfMonth()->toDateString()])
-                ->whereRaw('DATE('.$dateExpression.') < ?', [...$completionDate->getBindings(), $month->copy()->addMonthNoOverflow()->startOfMonth()->toDateString()]);
+                ->whereRaw(
+                    'DATE(' . $dateExpression . ') >= ?',
+                    [
+                        ...$completionDate->getBindings(),
+                        $month->copy()->startOfMonth()->toDateString(),
+                    ]
+                )
+                ->whereRaw(
+                    'DATE(' . $dateExpression . ') < ?',
+                    [
+                        ...$completionDate->getBindings(),
+                        $month->copy()->addMonthNoOverflow()->startOfMonth()->toDateString(),
+                    ]
+                );
         }
 
-        /*
-        $feePercent = (float) config('siternak.platform_fee_percent', 3);
-        */
+        return $query
+            ->orderByDesc('completed_at')
+            ->get()
+            ->map(function (object $order): object {
+                $order->completed_at = Carbon::parse($order->completed_at);
 
-        return $query->orderByDesc('completed_at')->get()->map(function (object $order): object {
-            $order->completed_at = Carbon::parse($order->completed_at);
+                // Pendapatan peternak = subtotal barang + ongkir.
+                $subtotal = (float) ($order->subtotal_harga ?? $order->total_harga ?? 0);
+                $ongkir = (float) ($order->shipping_cost ?? 0);
 
-            // Penghasilan penjual hanya dari harga barang.
-            $order->gross = (int) round((float) $order->subtotal_harga);
+                $order->gross = (int) round($subtotal + $ongkir);
 
-            /*
-            // Perhitungan potongan komisi 3% sebelumnya.
-            $order->fee = (int) round($order->gross * $feePercent / 100);
-            $order->net = $order->gross - $order->fee;
-            */
+                // Biaya layanan dibayar pembeli, bukan dipotong dari peternak.
+                $order->fee = (int) round((float) ($order->service_fee ?? 0));
 
-            // Saat ini tidak ada potongan komisi untuk penjual.
-            $order->fee = 0;
-            $order->net = $order->gross;
+                // Pendapatan bersih peternak tidak dikurangi biaya platform.
+                $order->net = $order->gross;
 
-            return $order;
-        });
+                return $order;
+            });
     }
 
     public function summarize(iterable $orders): array
     {
-        $summary = ['gross' => 0, 'fee' => 0, 'net' => 0, 'count' => 0];
+        $summary = [
+            'gross' => 0,
+            'fee' => 0,
+            'net' => 0,
+            'count' => 0,
+        ];
 
         foreach ($orders as $order) {
             $summary['gross'] += $order->gross;
@@ -71,17 +91,26 @@ class SellerBalanceService
     public function withdrawableOrders(int $storeId): Collection
     {
         return $this->completedOrders($storeId)
-            ->filter(fn (object $order): bool => $order->metode_bayar !== 'cod' && $order->status_bayar === 'sah')
+            ->filter(
+                fn (object $order): bool =>
+                    $order->metode_bayar !== 'cod'
+                    && $order->status_bayar === 'sah'
+            )
             ->values();
     }
 
     public function withdrawableNet(int $storeId): int
     {
-        return $this->summarize($this->withdrawableOrders($storeId))['net'];
+        return $this->summarize(
+            $this->withdrawableOrders($storeId)
+        )['net'];
     }
 
-    public function netTotalsByCompletionDay(int $storeId, Carbon $from, Carbon $to): Collection
-    {
+    public function netTotalsByCompletionDay(
+        int $storeId,
+        Carbon $from,
+        Carbon $to
+    ): Collection {
         $completionDate = DB::table('order_status_histories')
             ->select('created_at')
             ->whereColumn('order_id', 'orders.id')
@@ -89,29 +118,32 @@ class SellerBalanceService
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(1);
+
         $completedOrders = DB::table('orders')
-            ->select('orders.subtotal_harga')
-            ->selectRaw('COALESCE(('.$completionDate->toSql().'), orders.updated_at) as completed_at', $completionDate->getBindings())
+            ->select(
+                'orders.subtotal_harga',
+                'orders.total_harga',
+                'orders.shipping_cost'
+            )
+            ->selectRaw(
+                'COALESCE((' . $completionDate->toSql() . '), orders.updated_at) as completed_at',
+                $completionDate->getBindings()
+            )
             ->where('orders.store_id', $storeId)
             ->where('orders.status', 'selesai');
-
-        /*
-        $feePercent = (float) config('siternak.platform_fee_percent', 3);
-        */
 
         return DB::query()
             ->fromSub($completedOrders, 'completed_orders')
             ->selectRaw('DATE(completed_at) as completion_day')
-
-            /*
-            // Perhitungan penghasilan setelah potongan komisi 3%.
-            ->selectRaw('SUM(ROUND(total_harga, 0) - ROUND(ROUND(total_harga, 0) * ? / 100, 0)) as net', [$feePercent])
-            */
-
-            // Penghasilan penjual tanpa potongan komisi.
-            ->selectRaw('SUM(ROUND(subtotal_harga, 0)) as net')
-            ->whereRaw('DATE(completed_at) >= ?', [$from->toDateString()])
-            ->whereRaw('DATE(completed_at) < ?', [$to->toDateString()])
+            ->selectRaw(
+                'SUM(ROUND(COALESCE(subtotal_harga, total_harga, 0) + COALESCE(shipping_cost, 0), 0)) as net'
+            )
+            ->whereRaw('DATE(completed_at) >= ?', [
+                $from->toDateString(),
+            ])
+            ->whereRaw('DATE(completed_at) < ?', [
+                $to->toDateString(),
+            ])
             ->groupByRaw('DATE(completed_at)')
             ->get();
     }

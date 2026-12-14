@@ -1,13 +1,14 @@
-
 <div class="list">
     @forelse ($payments as $item)
         @php
             $isSelected = isset($payment) && $payment->is($item);
+            $isMidtrans = $item->isMidtrans();
             $isQrisDemo = $item->bank_name === 'QRIS DEMO';
         @endphp
 
         <a href="{{ route('admin.verifikasi-pembayaran.show', [
                 'payment' => $item,
+                'status' => $tab,
                 'q' => $q ?: null,
             ]) }}"
             class="list-item {{ $isSelected ? 'is-active' : '' }}">
@@ -22,7 +23,11 @@
                 <small>{{ $item->buyer_name }}</small>
 
                 <small>
-                    {{ $isQrisDemo ? 'QRIS DEMO' : $item->bank_name }}
+                    @if ($isMidtrans)
+                        {{ $item->payment_type === 'qris' ? 'QRIS (Midtrans)' : 'Midtrans' }}
+                    @else
+                        {{ $isQrisDemo ? 'QRIS DEMO' : $item->bank_name }}
+                    @endif
                 </small>
             </span>
 
@@ -30,6 +35,10 @@
                 @if ($item->isPending())
                     <small class="{{ $item->hours_left < 12 ? 'text-danger' : 'text-muted' }}">
                         Sisa {{ $item->hours_left }} jam
+                    </small>
+                @elseif ($isMidtrans)
+                    <small class="text-muted">
+                        Lunas {{ $item->paid_at?->locale('id')->translatedFormat('j M') ?? '-' }}
                     </small>
                 @elseif ($item->status === \App\Models\Payment::DISETUJUI)
                     <small class="text-muted">

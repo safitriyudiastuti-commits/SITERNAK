@@ -7,21 +7,51 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Payment extends Model
 {
-    public const BELUM_DIBAYAR = 'belum_dibayar'; // tagihan dibuat, pembeli belum mengunggah bukti
-    public const MENUNGGU = 'menunggu';           // bukti sudah diunggah, menunggu keputusan admin
+    public const BELUM_DIBAYAR = 'belum_dibayar';
+    public const MENUNGGU = 'menunggu';
     public const DISETUJUI = 'disetujui';
     public const DITOLAK = 'ditolak';
 
-    // Rekening resmi SITERNAK (dipakai halaman pembeli dan pemeriksaan admin)
+    public const GATEWAY_MANUAL = 'manual';
+    public const GATEWAY_MIDTRANS = 'midtrans';
+
+    // Rekening resmi SITERNAK untuk pembayaran manual lama.
     public const PLATFORM_BANK = 'Bank Mandiri';
     public const PLATFORM_ACCOUNT = '141 00 1234567 8';
     public const PLATFORM_NAME = 'SITERNAK Nusantara';
 
     protected $fillable = [
-        'user_id', 'order_id', 'order_number', 'buyer_name', 'store_name', 'item_summary',
-        'amount', 'amount_billed', 'bank_name', 'destination_account', 'destination_name',
-        'sender_name', 'transferred_at', 'proof_path', 'proof_original_name', 'status',
-        'decision_note', 'due_at', 'decided_by', 'decided_at',
+        'user_id',
+        'order_id',
+        'order_number',
+        'buyer_name',
+        'store_name',
+        'item_summary',
+        'amount',
+        'amount_billed',
+        'bank_name',
+        'destination_account',
+        'destination_name',
+        'sender_name',
+        'transferred_at',
+        'proof_path',
+        'proof_original_name',
+        'status',
+        'payment_gateway',
+        'midtrans_order_id',
+        'midtrans_transaction_id',
+        'snap_token',
+        'snap_redirect_url',
+        'gateway_status',
+        'payment_type',
+        'payment_bank',
+        'va_number',
+        'paid_at',
+        'expires_at',
+        'decision_note',
+        'due_at',
+        'decided_by',
+        'decided_at',
     ];
 
     protected function casts(): array
@@ -32,10 +62,12 @@ class Payment extends Model
             'transferred_at' => 'datetime',
             'due_at' => 'datetime',
             'decided_at' => 'datetime',
+            'paid_at' => 'datetime',
+            'expires_at' => 'datetime',
         ];
     }
 
-      public function buyer(): BelongsTo
+    public function buyer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
@@ -53,6 +85,11 @@ class Payment extends Model
     public function isPending(): bool
     {
         return $this->status === self::MENUNGGU;
+    }
+
+    public function isMidtrans(): bool
+    {
+        return $this->payment_gateway === self::GATEWAY_MIDTRANS;
     }
 
     public function amountMatches(): bool
@@ -75,7 +112,6 @@ class Payment extends Model
         };
     }
 
-    // SESUAIKAN nama kelas ini dengan badgeClass() di app\Enums\StoreStatus.php
     public function badgeClass(): string
     {
         return match ($this->status) {
