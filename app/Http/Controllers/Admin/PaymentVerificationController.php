@@ -42,6 +42,12 @@ class PaymentVerificationController extends Controller
 
     public function verify(Request $request, Payment $payment)
     {
+        abort_if(
+            $payment->isMidtrans(),
+            403,
+            'Pembayaran Midtrans diverifikasi otomatis oleh sistem.'
+        );
+
         $data = $request->validate([
             'decision' => ['required', 'in:approve,reject'],
             'rejection_reason' => [
@@ -63,6 +69,12 @@ class PaymentVerificationController extends Controller
             $payment = Payment::whereKey($payment->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            abort_if(
+                $payment->isMidtrans(),
+                403,
+                'Pembayaran Midtrans diverifikasi otomatis oleh sistem.'
+            );
 
             abort_if(
                 $payment->status !== Payment::MENUNGGU,
@@ -108,6 +120,8 @@ class PaymentVerificationController extends Controller
 
     public function bukti(Payment $payment)
     {
+        abort_if($payment->isMidtrans(), 404);
+
         abort_unless(
             $payment->proof_path &&
             Storage::disk('local')->exists($payment->proof_path),
@@ -136,13 +150,41 @@ class PaymentVerificationController extends Controller
 
         $counts = array_merge(
             array_fill_keys(self::STATUSES, 0),
-            Payment::selectRaw('status, count(*) as total')
+            Payment::where('payment_gateway', Payment::GATEWAY_MANUAL)
+                ->selectRaw('status, count(*) as total')
                 ->groupBy('status')
                 ->pluck('total', 'status')
                 ->all()
         );
 
-        $query = Payment::where('status', $tab);
+        // Pembayaran Midtrans yang berhasil ikut dihitung sebagai disetujui.
+        $counts[Payment::DISETUJUI] += Payment::where(
+            'payment_gateway',
+            Payment::GATEWAY_MIDTRANS
+        )
+            ->where('status', Payment::DISETUJUI)
+            ->where('gateway_status', 'settlement')
+            ->count();
+
+        $query = Payment::where(function ($query) use ($tab) {
+            $query->where(function ($manual) use ($tab) {
+                $manual->where(
+                    'payment_gateway',
+                    Payment::GATEWAY_MANUAL
+                )->where('status', $tab);
+            });
+
+            if ($tab === Payment::DISETUJUI) {
+                $query->orWhere(function ($midtrans) {
+                    $midtrans->where(
+                        'payment_gateway',
+                        Payment::GATEWAY_MIDTRANS
+                    )
+                        ->where('status', Payment::DISETUJUI)
+                        ->where('gateway_status', 'settlement');
+                });
+            }
+        });
 
         if ($q !== '') {
             $query->where(function ($w) use ($q) {
@@ -152,9 +194,12 @@ class PaymentVerificationController extends Controller
         }
 
         $payments = $query
-            ->orderBy(
-                $tab === Payment::MENUNGGU ? 'due_at' : 'decided_at',
-                $tab === Payment::MENUNGGU ? 'asc' : 'desc'
+            ->when(
+                $tab === Payment::MENUNGGU,
+                fn ($query) => $query->orderBy('due_at', 'asc'),
+                fn ($query) => $query->orderByRaw(
+                    'COALESCE(paid_at, decided_at, created_at) DESC'
+                )
             )
             ->paginate(10)
             ->withQueryString();

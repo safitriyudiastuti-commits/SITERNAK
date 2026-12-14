@@ -89,10 +89,6 @@ Route::middleware('auth')
             ->whereNumber('id')
             ->name('show');
 
-        Route::post('/{id}/batalkan', 'batalkan')
-            ->whereNumber('id')
-            ->name('batalkan');
-
         Route::post('/{id}/konfirmasi-diterima', 'konfirmasiDiterima')
             ->whereNumber('id')
             ->name('konfirmasi');
@@ -104,7 +100,13 @@ Route::middleware('auth')
     ->whereNumber('order')
     ->name('buyer.ulasan.store');
 
-// Buyer: mengunggah bukti pembayaran.
+// Buyer: memulai pembayaran melalui Midtrans Snap.
+Route::middleware('auth')
+    ->post('/pesanan/{order}/bayar', [PembayaranController::class, 'bayar'])
+    ->whereNumber('order')
+    ->name('buyer.pembayaran.bayar');
+
+// Buyer: mengunggah bukti pembayaran manual (untuk pembayaran lama).
 Route::middleware('auth')
     ->post('/pesanan/{order}/unggah-bukti', [PembayaranController::class, 'unggahBukti'])
     ->whereNumber('order')
